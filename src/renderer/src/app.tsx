@@ -204,6 +204,18 @@ export function App() {
     };
   }, [t]);
 
+  useEffect(() => {
+    if (panelError?.raw !== "servicing lock active") return;
+    if (!busy) {
+      setPanelError(null);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setPanelError((prev) => (prev?.raw === "servicing lock active" ? null : prev));
+    }, 3500);
+    return () => window.clearTimeout(timer);
+  }, [busy, panelError]);
+
   const closeWhatsNew = () => {
     localStorage.setItem("hamm.lastVersion", version);
     setShowWhatsNew(false);

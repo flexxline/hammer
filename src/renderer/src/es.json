@@ -72,6 +72,8 @@
   "Clock synchronized ({{time}} · {{zone}}).": "Reloj sincronizado ({{time}} · {{zone}}).",
   "Windows could not synchronize the clock. Check your time settings.": "Windows no pudo sincronizar el reloj. Revisa los ajustes de hora.",
   "What's new in Hamm": "Novedades en Hamm",
+  "Added animated Liquid Glass language selector with WebGL2 stretch physics": "Nuevo selector de idiomas Liquid Glass animado con físicas de estiramiento WebGL2",
+  "Auto-dismiss transient close-lock warnings and ensure clean quit behavior": "Ocultación automática de avisos temporales de cierre y salida limpia garantizada",
   "Fixed portable auto-updater deadlock at 100% so Hamm closes and restarts automatically": "Corregido el bloqueo del auto-actualizador al 100% para cerrar y reiniciar automáticamente",
   "Added file-lock retry loop on portable binary replacement and throttled download updates": "Añadidos reintentos ante archivos bloqueados al actualizar y progreso optimizado",
   "Added runtime installer timeout guard and cleared transient close-lock warnings": "Añadido límite de espera en instaladores de runtimes y limpieza de avisos de cierre",

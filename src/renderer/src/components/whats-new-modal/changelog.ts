@@ -10,6 +10,19 @@ export interface ChangelogRelease {
 
 export const RELEASE_NOTES: readonly ChangelogRelease[] = [
   {
+    version: "1.5.4",
+    entries: [
+      {
+        kind: "+",
+        textKey: "Added animated Liquid Glass language selector with WebGL2 stretch physics",
+      },
+      {
+        kind: "/",
+        textKey: "Auto-dismiss transient close-lock warnings and ensure clean quit behavior",
+      },
+    ],
+  },
+  {
     version: "1.5.3",
     entries: [
       {

@@ -43,7 +43,7 @@ export function Modal({
   const descriptionId = useId();
   const titleId = useId();
   const closingRef = useRef(false);
-  const closeTimer = useRef<number>();
+  const closeTimer = useRef<number | undefined>(undefined);
 
   const { t } = useTranslation("modal");
 
