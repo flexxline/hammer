@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 $pipe = [IO.Pipes.NamedPipeClientStream]::new('.', $pipeName, 'InOut', 'None', 'Identification')
 try {
-    $pipe.Connect(5000)
+    $pipe.Connect(15000)
     $reader = [IO.StreamReader]::new($pipe)
     $body = $reader.ReadLine()
     $sha = [Security.Cryptography.SHA256]::Create()
