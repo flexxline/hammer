@@ -1,0 +1,41 @@
+{
+  "name": "hamm",
+  "version": "1.5.1",
+  "description": "Hamm Windows update utility",
+  "license": "MIT",
+  "author": "Hamm",
+  "private": true,
+  "main": "./out/main/index.js",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "electron-vite dev",
+    "start": "electron-vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"tests/*.test.ts\"",
+    "build": "npm run typecheck && electron-vite build",
+    "build:win": "npm run build && electron-builder --win --publish never"
+  },
+  "devDependencies": {
+    "@fontsource/noto-sans": "^5.2.10",
+    "@fontsource/space-grotesk": "^5.3.0",
+    "@primer/octicons-react": "^19.9.0",
+    "@types/node": "^20.12.7",
+    "@types/react": "^18.2.48",
+    "@types/react-dom": "^18.2.18",
+    "@vitejs/plugin-react": "^4.2.1",
+    "classnames": "^2.5.1",
+    "electron": "^41.10.3",
+    "electron-builder": "^26.0.12",
+    "electron-vite": "^4.0.1",
+    "i18next": "^23.11.2",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "react-i18next": "^14.1.0",
+    "react-tooltip": "^5.28.1",
+    "sass-embedded": "^1.80.6",
+    "typescript": "^5.3.3",
+    "vite": "6.4.3"
+  }
+}

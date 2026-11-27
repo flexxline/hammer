@@ -1,0 +1,50 @@
+@use "./scss/globals.scss";
+
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("./assets/SpaceGrotesk.ttf") format("truetype");
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root,
+main {
+  height: 100%;
+}
+
+body {
+  overflow: hidden;
+  user-select: none;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 16px;
+  color: #ffffff;
+  background-color: #000000;
+  margin: 0;
+}
+
+button {
+  padding: 0;
+  background-color: transparent;
+  border: none;
+  font-family: inherit;
+}
+
+h1,
+h2,
+h3,
+h4,
+p {
+  margin: 0;
+}
+
+#root {
+  display: flex;
+  flex-direction: column;
+}

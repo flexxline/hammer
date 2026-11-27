@@ -1,0 +1,100 @@
+.modal {
+  animation: scale-fade-in 0.22s cubic-bezier(0.4, 0, 0.2, 1) both;
+  background: rgba(14, 10, 12, 0.86);
+  border-radius: 10px;
+  min-width: 390px;
+  max-width: 460px;
+  color: rgba(255, 255, 255, 0.85);
+  max-height: 100%;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(20px);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+
+  &:focus {
+    outline: none;
+  }
+
+  &--closing {
+    animation-name: scale-fade-out;
+    opacity: 0;
+  }
+
+  &__content {
+    height: 100%;
+    overflow: auto;
+    padding: 20px;
+  }
+
+  &__header {
+    display: flex;
+    gap: 8px;
+    padding: 16px 20px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    justify-content: space-between;
+    align-items: center;
+
+    &-title {
+      display: flex;
+      gap: 4px;
+      flex-direction: column;
+
+      h3 {
+        font-size: 17px;
+        font-weight: 600;
+        color: #ffffff;
+      }
+
+      p {
+        font-size: 13px;
+        color: rgba(255, 255, 255, 0.6);
+      }
+    }
+  }
+
+  &__close-button {
+    cursor: pointer;
+    padding: 4px;
+    border-radius: 4px;
+    color: rgba(255, 255, 255, 0.8);
+    transition: background-color 0.2s ease;
+
+    &:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.1);
+      color: #ffffff;
+    }
+
+    &:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+  }
+
+  &__close-button-icon {
+    color: inherit;
+  }
+}
+
+@keyframes scale-fade-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes scale-fade-out {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}

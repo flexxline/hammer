@@ -1,0 +1,28 @@
+.hydra-clouds {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: #000000;
+
+  &__video {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: auto;
+    height: 100%;
+    min-width: 100%;
+    min-height: 100%;
+    object-fit: cover;
+    // Hue-rotate Hydra's cyan clouds into a soft, velvety crimson red + GaussianBlur(40) match.
+    transform: translate(-50%, -50%) scale(1.26);
+    filter: hue-rotate(174deg) saturate(0.76) brightness(0.84) blur(40px);
+  }
+
+  &__scrim {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.4);
+  }
+}

@@ -1,0 +1,212 @@
+.hydra-root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000000;
+}
+
+// Exact hydra-installer-1.0.1 logo intro: centered blur(20)->0 fade (1.5s), then shrink & glide to y=88 (1.2s).
+.hydra-splash-logo {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 224px;
+  height: 224px;
+  object-fit: contain;
+  z-index: 5;
+  pointer-events: none;
+  opacity: 0;
+  filter: blur(20px) drop-shadow(0 0 28px rgba(255, 255, 255, 0.5));
+  transform: translate3d(-50%, -50%, 0) scale(1);
+  transition:
+    opacity 1.5s cubic-bezier(0.4, 0, 0.2, 1),
+    filter 1.5s cubic-bezier(0.4, 0, 0.2, 1),
+    transform 1.2s cubic-bezier(0.4, 0, 0.2, 1);
+
+  &--shown {
+    opacity: 1;
+    filter: blur(0px) drop-shadow(0 0 28px rgba(255, 255, 255, 0.5));
+  }
+
+  &--top {
+    transform: translate3d(-50%, calc(-50% - 226px), 0) scale(0.42);
+  }
+}
+
+.hydra-main {
+  position: relative;
+  z-index: 4;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 158px 100px 32px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+
+  &--visible {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+.hydra-content {
+  width: 460px;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+
+  h1 {
+    margin: 0;
+    color: #ffffff;
+    font-size: 32px;
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+  }
+}
+
+.hydra-phase {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 4px;
+  margin-bottom: 16px;
+
+  i {
+    display: block;
+    width: 4px;
+    height: 4px;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.5);
+    transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.4s ease;
+  }
+
+  &[data-working="false"] i:first-child,
+  &[data-working="true"] i:last-child {
+    width: 16px;
+    background: #ffffff;
+  }
+}
+
+.hydra-version {
+  margin-top: 8px;
+  font-size: 13.6px;
+  font-weight: 400;
+  line-height: 24px;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.hydra-desc {
+  margin-top: 16px;
+  width: 100%;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 24px;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+// Exact hydra-installer-1.0.1 error panel (render.rs lines 865-900).
+.hydra-error-panel {
+  margin-top: 16px;
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  text-align: left;
+
+  &__icon {
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  &__copy {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  &__title {
+    font-size: 15.2px;
+    font-weight: 500;
+    line-height: 22px;
+    color: #ffffff;
+  }
+
+  &__body {
+    font-size: 14.4px;
+    font-weight: 400;
+    line-height: 22px;
+    color: rgba(255, 255, 255, 0.7);
+  }
+
+  &__raw {
+    margin-top: 2px;
+    font-size: 12.8px;
+    font-weight: 400;
+    line-height: 20px;
+    color: rgba(255, 255, 255, 0.45);
+    overflow-wrap: anywhere;
+  }
+}
+
+.hydra-progress-wrap {
+  width: 100%;
+  margin-top: 32px;
+}
+
+.hydra-progress-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16px;
+  font-size: 14.4px;
+  line-height: 24px;
+
+  strong {
+    font-weight: 500;
+    color: #ffffff;
+    font-variant-numeric: tabular-nums;
+  }
+
+  span {
+    font-weight: 400;
+    color: rgba(255, 255, 255, 0.9);
+  }
+}
+
+.hydra-actions {
+  margin-top: 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.hydra-secondary-link {
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 13.5px;
+  font-weight: 400;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 4px;
+  transition: color 0.2s ease, background-color 0.2s ease;
+
+  &:hover {
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.08);
+  }
+}

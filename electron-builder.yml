@@ -1,0 +1,36 @@
+appId: app.hamm.desktop
+productName: Hamm
+compression: normal
+asar: true
+directories:
+  buildResources: build
+files:
+  - out/**/*
+  - LICENSE
+  - THIRD-PARTY-NOTICES.txt
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+win:
+  icon: build/icon.ico
+  executableName: Hamm
+  requestedExecutionLevel: requireAdministrator
+  target:
+    - nsis
+    - portable
+nsis:
+  artifactName: Hamm-${version}-${arch}-setup.${ext}
+  shortcutName: Hamm
+  uninstallDisplayName: Hamm
+  license: LICENSE
+  oneClick: false
+  differentialPackage: false
+  useZip: true
+  allowToChangeInstallationDirectory: true
+portable:
+  useZip: true
+  artifactName: Hamm-${version}-${arch}-portable.${ext}
+npmRebuild: false
