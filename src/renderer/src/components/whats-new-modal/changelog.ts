@@ -14,11 +14,11 @@ export const RELEASE_NOTES: readonly ChangelogRelease[] = [
     entries: [
       {
         kind: "+",
-        textKey: "Added iOS-style animated Liquid Glass physics across buttons, cards and modals",
+        textKey: "Added subtle ambient crystal sounds on hover and click with mute toggle",
       },
       {
-        kind: "+",
-        textKey: "Added subtle ambient crystal sounds on hover and click with mute toggle",
+        kind: "/",
+        textKey: "Updated modals with frosted Liquid Glass borders while keeping classic Hydra buttons",
       },
     ],
   },

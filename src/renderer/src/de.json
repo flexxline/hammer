@@ -77,7 +77,7 @@
   "Windows could not synchronize the clock. Check your time settings.": "Windows konnte die Uhrzeit nicht synchronisieren.",
   "What's new in Hamm": "Neuigkeiten in Hamm",
   "Ambient sounds": "Umgebungssounds",
-  "Added iOS-style animated Liquid Glass physics across buttons, cards and modals": "Animiertes iOS Liquid Glass für Schaltflächen, Karten und Modale hinzugefügt",
+  "Updated modals with frosted Liquid Glass borders while keeping classic Hydra buttons": "Modale mit Liquid-Glass-Rand unter Beibehaltung der klassischen Hydra-Buttons aktualisiert",
   "Added subtle ambient crystal sounds on hover and click with mute toggle": "Dezente Kristall-Umgebungssounds bei Hover und Klick mit Stummschalter hinzugefügt",
   "Added animated Liquid Glass language selector with WebGL2 stretch physics": "Animierte Liquid-Glass-Sprachauswahl mit WebGL2-Dehnungseffekt hinzugefügt",
   "Auto-dismiss transient close-lock warnings and ensure clean quit behavior": "Temporäre Schließwarnungen automatisch ausblenden und sauberes Beenden sichern",

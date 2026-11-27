@@ -2,7 +2,6 @@ import cn from "classnames";
 import { forwardRef, useId } from "react";
 import { createPortal } from "react-dom";
 import { PlacesType, Tooltip } from "react-tooltip";
-import { GlassLayer } from "../liquid-glass/glass-layer";
 
 import "./button.scss";
 
@@ -26,7 +25,6 @@ export const Button = forwardRef<HTMLButtonElement, Readonly<ButtonProps>>(
       tooltip,
       tooltipPlace = "top",
       tooltipInPortal = false,
-      disabled,
       ...props
     },
     ref
@@ -42,15 +40,12 @@ export const Button = forwardRef<HTMLButtonElement, Readonly<ButtonProps>>(
       : {};
 
     const tooltipElement = tooltip ? <Tooltip id={id} /> : null;
-    const isDanger = theme === "danger";
 
     return (
       <>
         <button
           ref={ref}
           type="button"
-          disabled={disabled}
-          data-glass-host=""
           className={cn(
             "button",
             `button--${theme}`,
@@ -60,15 +55,7 @@ export const Button = forwardRef<HTMLButtonElement, Readonly<ButtonProps>>(
           {...props}
           {...tooltipProps}
         >
-          <GlassLayer
-            material={isDanger ? "tinted" : "clear"}
-            tint={theme === "outline" ? 0.22 : 0.36}
-            live={size === "medium"}
-            swell={!disabled}
-            pull={!disabled && size === "medium"}
-            disabled={disabled}
-          />
-          <span className="button__label">{children}</span>
+          {children}
         </button>
 
         {tooltipElement && tooltipInPortal

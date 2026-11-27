@@ -15,7 +15,6 @@ import { AppTitleBar } from "./components/app-title-bar/app-title-bar";
 import { Button } from "./components/button/button";
 import { CloudsBackground } from "./components/clouds-background/clouds-background";
 import { ConfirmationModal } from "./components/confirmation-modal/confirmation-modal";
-import { GlassLayer } from "./components/liquid-glass/glass-layer";
 import { InstallProgressBar } from "./components/setup-modal/install-progress-bar";
 import { ToolsModal } from "./components/tools-modal/tools-modal";
 import { WhatsNewModal } from "./components/whats-new-modal/whats-new-modal";
@@ -621,22 +620,18 @@ export function App({ handoff = false }: { handoff?: boolean }) {
                 {(canUninstall || canRestart) && !panelError && (
                   <button
                     type="button"
-                    data-glass-host=""
                     className="hydra-secondary-link"
                     onClick={() => void scan()}
                   >
-                    <GlassLayer material="clear" tint={0.22} live swell pull={false} />
-                    <span className="hydra-secondary-link__label">{t("Scan again")}</span>
+                    {t("Scan again")}
                   </button>
                 )}
                 <button
                   type="button"
-                  data-glass-host=""
                   className="hydra-secondary-link"
                   onClick={() => setShowTools(true)}
                 >
-                  <GlassLayer material="clear" tint={0.22} live swell pull={false} />
-                  <span className="hydra-secondary-link__label">{t("System Tools")}</span>
+                  {t("System Tools")}
                 </button>
               </div>
             </div>
