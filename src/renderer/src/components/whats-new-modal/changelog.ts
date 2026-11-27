@@ -10,12 +10,29 @@ export interface ChangelogRelease {
 
 export const RELEASE_NOTES: readonly ChangelogRelease[] = [
   {
-    version: "1.5.6",
+    version: "1.5.7",
     entries: [
       {
         kind: "+",
-        textKey: "Added subtle ambient crystal sounds on hover and click with mute toggle",
+        textKey: "Added animated elastic Liquid Glass dropdown for language selection",
       },
+      {
+        kind: "/",
+        textKey: "Made Clock Sync and Windows Update checks instant in System Tools",
+      },
+      {
+        kind: "/",
+        textKey: "Redesigned What's New modal with version tabs and sleek dark scrollbars",
+      },
+      {
+        kind: "-",
+        textKey: "Removed UI hover and click sounds per user request",
+      },
+    ],
+  },
+  {
+    version: "1.5.6",
+    entries: [
       {
         kind: "/",
         textKey: "Updated modals with frosted Liquid Glass borders while keeping classic Hydra buttons",

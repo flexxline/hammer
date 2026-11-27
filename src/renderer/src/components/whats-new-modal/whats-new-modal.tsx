@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { version } from "../../../../../package.json";
@@ -16,9 +16,11 @@ export interface WhatsNewModalProps {
 
 export function WhatsNewModal({ visible, onClose }: Readonly<WhatsNewModalProps>) {
   const { t } = useTranslation();
+  const [selectedVer, setSelectedVer] = useState<string>("all");
 
   useEffect(() => {
     if (!visible) return;
+    setSelectedVer("all");
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };
@@ -27,6 +29,13 @@ export function WhatsNewModal({ visible, onClose }: Readonly<WhatsNewModalProps>
   }, [visible, onClose]);
 
   if (!visible) return null;
+
+  const visibleReleases =
+    selectedVer === "all"
+      ? RELEASE_NOTES
+      : RELEASE_NOTES.filter((release) => release.version === selectedVer);
+
+  let rowIndex = 0;
 
   return createPortal(
     <div
@@ -43,14 +52,16 @@ export function WhatsNewModal({ visible, onClose }: Readonly<WhatsNewModalProps>
       >
         <div className="hydra-gift-modal__logo" aria-hidden="true">
           <span className="hydra-gift-modal__aura" />
-          <img className="hydra-gift-modal__logo-img" src={logo} alt="" />
-          <span className="hydra-gift-modal__logo-shine" />
+          <div className="hydra-gift-modal__orb">
+            <img className="hydra-gift-modal__logo-img" src={logo} alt="" />
+            <span className="hydra-gift-modal__logo-shine" />
+          </div>
         </div>
 
         <section data-glass-host="" className="hydra-gift-modal__panel">
           <GlassLayer
             material="clear"
-            tint={0.7}
+            tint={0.72}
             blur={6}
             live
             swell={false}
@@ -63,31 +74,56 @@ export function WhatsNewModal({ visible, onClose }: Readonly<WhatsNewModalProps>
               {t("What's new in Hamm")}
             </h2>
 
-            <ul className="hydra-gift-modal__list">
-              {RELEASE_NOTES.flatMap((release) => [
+            <div className="hydra-gift-modal__tabs" role="tablist" aria-label={t("Versions")}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={selectedVer === "all"}
+                className={`hydra-gift-modal__tab${selectedVer === "all" ? " hydra-gift-modal__tab--active" : ""}`}
+                onClick={() => setSelectedVer("all")}
+              >
+                {t("All")}
+              </button>
+              {RELEASE_NOTES.map((release) => (
+                <button
+                  key={release.version}
+                  type="button"
+                  role="tab"
+                  aria-selected={selectedVer === release.version}
+                  className={`hydra-gift-modal__tab${selectedVer === release.version ? " hydra-gift-modal__tab--active" : ""}`}
+                  onClick={() => setSelectedVer(release.version)}
+                >
+                  {release.version}
+                </button>
+              ))}
+            </div>
+
+            <ul className="hydra-gift-modal__list" key={selectedVer}>
+              {visibleReleases.flatMap((release) => [
                 <li key={`ver-${release.version}`} className="hydra-gift-modal__group">
-                  <span>Ver. {release.version}</span>
+                  <span className="hydra-gift-modal__group-pill">v{release.version}</span>
                 </li>,
-                ...release.entries.map((entry) => (
-                  <li
-                    key={`${release.version}-${entry.textKey}`}
-                    className="hydra-gift-modal__item"
-                  >
-                    <span
-                      className={`hydra-gift-modal__badge hydra-gift-modal__badge--${
-                        entry.kind === "+" ? "add" : entry.kind === "/" ? "fix" : "del"
-                      }`}
+                ...release.entries.map((entry) => {
+                  const idx = rowIndex++;
+                  const variant = entry.kind === "+" ? "add" : entry.kind === "/" ? "fix" : "del";
+                  return (
+                    <li
+                      key={`${release.version}-${entry.textKey}`}
+                      style={{ "--item-i": idx } as CSSProperties}
+                      className={`hydra-gift-modal__item hydra-gift-modal__item--${variant}`}
                     >
-                      [{entry.kind}]
-                    </span>
-                    <span>{t(entry.textKey)}</span>
-                  </li>
-                )),
+                      <span className={`hydra-gift-modal__badge hydra-gift-modal__badge--${variant}`}>
+                        [{entry.kind}]
+                      </span>
+                      <span className="hydra-gift-modal__item-text">{t(entry.textKey)}</span>
+                    </li>
+                  );
+                }),
               ])}
             </ul>
           </div>
 
-          <Button theme="primary" onClick={onClose}>
+          <Button theme="primary" className="hydra-gift-modal__cta" onClick={onClose}>
             {t("Continue")}
           </Button>
         </section>

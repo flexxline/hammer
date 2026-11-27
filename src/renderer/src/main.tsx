@@ -14,7 +14,6 @@ void (async () => {
   let handoff = false;
   let prefLanguage: string | undefined;
   let prefLastVersion: string | undefined;
-  let prefSound: string | undefined;
 
   try {
     const reply = await window.hamm.getLaunchContext();
@@ -22,7 +21,6 @@ void (async () => {
       handoff = reply.value.handoff;
       prefLanguage = reply.value.language;
       prefLastVersion = reply.value.lastVersion;
-      prefSound = reply.value.sound;
     }
   } catch {
     // Fallback to localStorage defaults when launch context is unavailable.
@@ -32,7 +30,6 @@ void (async () => {
   if (prefLastVersion && !localStorage.getItem("hamm.lastVersion")) {
     localStorage.setItem("hamm.lastVersion", prefLastVersion);
   }
-  if (prefSound) localStorage.setItem("hamm.sound", prefSound);
 
   const saved = localStorage.getItem("hamm.language");
   const detected = supported.find((code) =>

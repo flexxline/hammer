@@ -136,7 +136,7 @@ export function ToolsModal({
     setFeedback(null);
     try {
       const res = await unwrap(window.hamm.syncClock());
-      await loadStatus();
+      setStatus((prev) => (prev ? { ...prev, zone: res.zone } : prev));
       setFeedback({
         kind: "ok",
         text: t("Clock synchronized ({{time}} · {{zone}}).", {

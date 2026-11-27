@@ -18,7 +18,6 @@ import { ConfirmationModal } from "./components/confirmation-modal/confirmation-
 import { InstallProgressBar } from "./components/setup-modal/install-progress-bar";
 import { ToolsModal } from "./components/tools-modal/tools-modal";
 import { WhatsNewModal } from "./components/whats-new-modal/whats-new-modal";
-import { installGlassSoundListeners } from "./services/ui-sound";
 import logo from "./assets/ham.png";
 import "./hamm.scss";
 
@@ -219,8 +218,6 @@ export function App({ handoff = false }: { handoff?: boolean }) {
       unsubClose();
     };
   }, [handoff, t]);
-
-  useEffect(() => installGlassSoundListeners(), []);
 
   useEffect(() => {
     if (panelError?.raw !== "servicing lock active") return;

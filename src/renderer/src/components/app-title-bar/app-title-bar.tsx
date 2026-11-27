@@ -8,14 +8,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@ui-sdk/react/select";
-import { useState, type CSSProperties } from "react";
+import type { CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
-import { isSoundEnabled, setSoundEnabled } from "../../services/ui-sound";
-import {
-  GlassPopupAnchor,
-  GlassPopupSurface,
-  useGlassPopup,
-} from "../liquid-glass/glass-popup";
+import { GlassLayer } from "../liquid-glass/glass-layer";
 import "./app-title-bar.scss";
 
 const languages = [
@@ -35,16 +30,7 @@ export function AppTitleBar({
   onOpenChangelog?: () => void;
 }) {
   const { t, i18n } = useTranslation();
-  const popup = useGlassPopup({ matchWidth: true, opening: "stretch" });
-  const [soundOn, setSoundOn] = useState(() => isSoundEnabled());
   const current = languages.find(({ code }) => code === i18n.language) ?? languages[0];
-
-  function toggleSound() {
-    const next = !soundOn;
-    setSoundOn(next);
-    setSoundEnabled(next);
-    void window.hamm.savePref("sound", next ? "1" : "0");
-  }
 
   function selectLanguage(code: string | null) {
     if (!code) return;
@@ -66,7 +52,7 @@ export function AppTitleBar({
             className="hydra-lang__trigger"
             aria-label={t("Language") + " · " + current.label}
           >
-            <GlassPopupAnchor popup={popup} />
+            <GlassLayer material="clear" tint={0.32} live swell pull />
             <span className="hydra-lang__trigger-inner">
               <svg
                 className="hydra-lang__globe"
@@ -100,15 +86,12 @@ export function AppTitleBar({
           </SelectTrigger>
 
           <SelectContent
-            data-glass-popup=""
-            data-glass-skip=""
             side="bottom"
             align="start"
-            sideOffset={12}
+            sideOffset={10}
             alignItemWithTrigger={false}
             className="hydra-lang__content"
           >
-            <GlassPopupSurface popup={popup} />
             <SelectList className="hydra-lang__list">
               {languages.map(({ code, label }, index) => (
                 <SelectItem
@@ -141,28 +124,6 @@ export function AppTitleBar({
       </div>
 
       <div className="hydra-wincontrols">
-        <button
-          type="button"
-          className="hydra-wincontrols__btn"
-          aria-label={t("Ambient sounds")}
-          aria-pressed={soundOn}
-          title={t("Ambient sounds")}
-          onClick={toggleSound}
-        >
-          {soundOn ? (
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M2.5 6.2H5.2L8.6 3.3V12.7L5.2 9.8H2.5Z" />
-              <path d="M11 5.4C11.8 6.2 12.2 7.1 12.2 8C12.2 8.9 11.8 9.8 11 10.6" />
-              <path d="M13 3.7C14.2 4.9 14.8 6.4 14.8 8C14.8 9.6 14.2 11.1 13 12.3" />
-            </svg>
-          ) : (
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M2.5 6.2H5.2L8.6 3.3V12.7L5.2 9.8H2.5Z" />
-              <line x1="11.2" y1="5.6" x2="14.6" y2="10.4" />
-              <line x1="14.6" y1="5.6" x2="11.2" y2="10.4" />
-            </svg>
-          )}
-        </button>
         {onOpenChangelog && (
           <button
             type="button"

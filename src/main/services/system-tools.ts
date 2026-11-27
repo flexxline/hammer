@@ -126,22 +126,31 @@ export async function getToolsStatus(): Promise<ToolsStatus> {
       `
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
-$zone = (Get-TimeZone).Id
+$zone = [TimeZoneInfo]::Local.Id
 $software = $null
 $drivers = $null
 try {
     $session = New-Object -ComObject Microsoft.Update.Session
     $session.ClientApplicationID = 'Hamm'
     $searcher = $session.CreateUpdateSearcher()
-    $resSoft = $searcher.Search("IsInstalled=0 and IsHidden=0 and Type='Software'")
-    if ($resSoft.ResultCode -eq 2) { $software = [int]$resSoft.Updates.Count }
-    $resDrv = $searcher.Search("IsInstalled=0 and IsHidden=0 and Type='Driver'")
-    if ($resDrv.ResultCode -eq 2) { $drivers = [int]$resDrv.Updates.Count }
+    $searcher.Online = $false
+    $res = $searcher.Search("IsInstalled=0 and IsHidden=0")
+    if ($res.ResultCode -eq 2) {
+        $software = 0
+        $drivers = 0
+        foreach ($u in $res.Updates) {
+            if ([string]$u.Type -eq 'Driver' -or $u.DriverClass) { $drivers++ } else { $software++ }
+        }
+    }
 } catch {}
 @{ zone = $zone; software = $software; drivers = $drivers } | ConvertTo-Json -Compress
 `,
-      60_000,
-    ).catch(() => ({ zone: "Local", software: null, drivers: null })),
+      8_000,
+    ).catch(() => ({
+      zone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Local",
+      software: null,
+      drivers: null,
+    })),
   ]);
 
   let totalBytes = 0;
@@ -172,29 +181,20 @@ try {
     $session = New-Object -ComObject Microsoft.Update.Session
     $session.ClientApplicationID = 'Hamm'
     $searcher = $session.CreateUpdateSearcher()
+    $searcher.Online = $false
     $search = $searcher.Search("IsInstalled=0 and IsHidden=0")
-    $toInstall = New-Object -ComObject Microsoft.Update.UpdateColl
+    $ready = New-Object -ComObject Microsoft.Update.UpdateColl
     $needsUi = $false
     foreach ($u in $search.Updates) {
-        if ($u.InstallationBehavior -and -not $u.InstallationBehavior.CanRequestUserInput) {
+        if ($u.IsDownloaded -and $u.InstallationBehavior -and -not $u.InstallationBehavior.CanRequestUserInput) {
             if (-not $u.EulaAccepted) { $u.AcceptEula() }
-            [void]$toInstall.Add($u)
+            [void]$ready.Add($u)
         } else {
             $needsUi = $true
         }
     }
-    if ($toInstall.Count -eq 0) {
-        @{ installedCount = 0; restartRequired = $false; needsSettingsFallback = $needsUi } | ConvertTo-Json -Compress
-        exit
-    }
-    $downloader = $session.CreateUpdateDownloader()
-    $downloader.Updates = $toInstall
-    [void]$downloader.Download()
-    $ready = New-Object -ComObject Microsoft.Update.UpdateColl
-    foreach ($u in $toInstall) {
-        if ($u.IsDownloaded) { [void]$ready.Add($u) }
-    }
     if ($ready.Count -eq 0) {
+        Start-Process 'ms-settings:windowsupdate'
         @{ installedCount = 0; restartRequired = $false; needsSettingsFallback = $true } | ConvertTo-Json -Compress
         exit
     }
@@ -207,10 +207,15 @@ try {
         needsSettingsFallback = $needsUi -or ($res.ResultCode -gt 3)
     } | ConvertTo-Json -Compress
 } catch {
+    Start-Process 'ms-settings:windowsupdate'
     @{ installedCount = 0; restartRequired = $false; needsSettingsFallback = $true } | ConvertTo-Json -Compress
 }
 `,
-  );
+    35_000,
+  ).catch(async () => {
+    await openExternalDestination("updates").catch(() => undefined);
+    return { installedCount: 0, restartRequired: false, needsSettingsFallback: true };
+  });
 }
 
 export async function cleanFiveMCache(emptyRecycleBin: boolean): Promise<FiveMCleanResult> {
@@ -254,9 +259,65 @@ Clear-RecycleBin -Force -ErrorAction SilentlyContinue | Out-Null
   };
 }
 
+async function fetchNetworkEpochMs(): Promise<number | null> {
+  for (const probe of ["https://www.cloudflare.com/cdn-cgi/trace", "https://github.com"]) {
+    try {
+      const response = await fetch(probe, {
+        method: "HEAD",
+        signal: AbortSignal.timeout(2_500),
+      });
+      const dateHeader = response.headers.get("date");
+      if (!dateHeader) continue;
+      const parsed = Date.parse(dateHeader);
+      if (Number.isFinite(parsed) && parsed > 1_700_000_000_000) {
+        return parsed;
+      }
+    } catch {
+      // Try next endpoint or fallback to local NTP.
+    }
+  }
+  return null;
+}
+
 export async function syncClock(): Promise<ClockSyncResult> {
   if (process.platform !== "win32") {
     return { zone: "UTC", localTime: new Date().toLocaleTimeString() };
+  }
+
+  const networkMs = await fetchNetworkEpochMs();
+  if (networkMs !== null) {
+    const driftMs = Math.abs(networkMs - Date.now());
+    if (driftMs <= 1500) {
+      return runPsJson<ClockSyncResult>(
+        `
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+$w32tm = Join-Path ([Environment]::GetFolderPath([Environment+SpecialFolder]::System)) 'w32tm.exe'
+Start-Process -FilePath $w32tm -ArgumentList '/resync /nowait' -WindowStyle Hidden -ErrorAction SilentlyContinue | Out-Null
+@{
+    zone = [TimeZoneInfo]::Local.Id
+    localTime = (Get-Date).ToString('HH:mm:ss')
+} | ConvertTo-Json -Compress
+`,
+        5_000,
+      );
+    }
+
+    return runPsJson<ClockSyncResult>(
+      `
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+$dt = [DateTimeOffset]::FromUnixTimeMilliseconds(${networkMs}).LocalDateTime
+Set-Date -Date $dt | Out-Null
+$w32tm = Join-Path ([Environment]::GetFolderPath([Environment+SpecialFolder]::System)) 'w32tm.exe'
+Start-Process -FilePath $w32tm -ArgumentList '/resync /nowait' -WindowStyle Hidden -ErrorAction SilentlyContinue | Out-Null
+@{
+    zone = [TimeZoneInfo]::Local.Id
+    localTime = (Get-Date).ToString('HH:mm:ss')
+} | ConvertTo-Json -Compress
+`,
+      6_000,
+    );
   }
 
   return runPsJson<ClockSyncResult>(
@@ -274,10 +335,10 @@ if ($LASTEXITCODE -ne 0) {
     throw 'Windows could not synchronize the clock. Check your time settings.'
 }
 @{
-    zone = (Get-TimeZone).Id
+    zone = [TimeZoneInfo]::Local.Id
     localTime = (Get-Date).ToString('HH:mm:ss')
 } | ConvertTo-Json -Compress
 `,
-    30_000,
+    10_000,
   );
 }

@@ -10,6 +10,26 @@
 
 * {
   box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(242, 128, 142, 0.32) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: rgba(242, 128, 142, 0.28);
+  border-radius: 9999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(242, 128, 142, 0.5);
 }
 
 html,
@@ -17,6 +37,7 @@ body,
 #root,
 main {
   height: 100%;
+  color-scheme: dark;
 }
 
 body {
