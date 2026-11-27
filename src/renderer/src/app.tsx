@@ -21,7 +21,7 @@ import { WhatsNewModal } from "./components/whats-new-modal/whats-new-modal";
 import logo from "./assets/ham.png";
 import "./hamm.scss";
 
-type BusyState = "updating" | "runtimes" | "scan" | "remove" | "restart";
+type BusyState = "updating" | "fusing" | "runtimes" | "scan" | "remove" | "restart";
 type ConfirmAction = "remove" | "restart";
 
 interface PanelError {
@@ -63,11 +63,11 @@ function createRandomPauses() {
   ];
 }
 
-export function App() {
+export function App({ handoff = false }: { handoff?: boolean }) {
   const { t } = useTranslation();
-  const [logoShown, setLogoShown] = useState(false);
-  const [logoTop, setLogoTop] = useState(false);
-  const [uiVisible, setUiVisible] = useState(false);
+  const [logoShown, setLogoShown] = useState(handoff);
+  const [logoTop, setLogoTop] = useState(handoff);
+  const [uiVisible, setUiVisible] = useState(handoff);
 
   const [busy, setBusy] = useState<BusyState | null>(null);
   const [percent, setPercent] = useState(0);
@@ -101,13 +101,26 @@ export function App() {
 
   useEffect(() => {
     mounted.current = true;
-    const t1 = window.setTimeout(() => setLogoShown(true), 100);
-    const t2 = window.setTimeout(() => setLogoTop(true), 1600);
-    const t3 = window.setTimeout(() => setUiVisible(true), 2500);
+    const t1 = handoff ? undefined : window.setTimeout(() => setLogoShown(true), 100);
+    const t2 = handoff ? undefined : window.setTimeout(() => setLogoTop(true), 1600);
+    const t3 = handoff ? undefined : window.setTimeout(() => setUiVisible(true), 2500);
+    const raf = handoff
+      ? window.requestAnimationFrame(() => {
+          window.requestAnimationFrame(() => {
+            void window.hamm.notifyRendererReady();
+          });
+        })
+      : undefined;
     const unsubUpdate = window.hamm.onSelfUpdateProgress((progress) => {
       if (!mounted.current) return;
       setUpdateProgress(progress);
       setPercent(progress.percent);
+    });
+    const unsubFusing = window.hamm.onSelfUpdateFusing((nextVersion) => {
+      if (!mounted.current) return;
+      setUpdateVersion(nextVersion);
+      setBusy("fusing");
+      setPercent(100);
     });
     const unsubRuntime = window.hamm.onRuntimesProgress((progress) => {
       if (!mounted.current) return;
@@ -184,25 +197,27 @@ export function App() {
       }
 
       if (mounted.current && localStorage.getItem("hamm.lastVersion") !== version) {
-        const remainingSplashMs = Math.max(0, 2600 - (Date.now() - mountedAt));
+        const waitMs = handoff ? 360 : Math.max(0, 2600 - (Date.now() - mountedAt));
         window.setTimeout(() => {
           if (mounted.current && !working.current) {
             setShowWhatsNew(true);
           }
-        }, remainingSplashMs);
+        }, waitMs);
       }
     })();
 
     return () => {
       mounted.current = false;
-      window.clearTimeout(t1);
-      window.clearTimeout(t2);
-      window.clearTimeout(t3);
+      if (t1 !== undefined) window.clearTimeout(t1);
+      if (t2 !== undefined) window.clearTimeout(t2);
+      if (t3 !== undefined) window.clearTimeout(t3);
+      if (raf !== undefined) window.cancelAnimationFrame(raf);
       unsubUpdate();
+      unsubFusing();
       unsubRuntime();
       unsubClose();
     };
-  }, [t]);
+  }, [handoff, t]);
 
   useEffect(() => {
     if (panelError?.raw !== "servicing lock active") return;
@@ -218,6 +233,7 @@ export function App() {
 
   const closeWhatsNew = () => {
     localStorage.setItem("hamm.lastVersion", version);
+    void window.hamm.savePref("lastVersion", version);
     setShowWhatsNew(false);
   };
 
@@ -422,27 +438,30 @@ export function App() {
       .map((item) => item.kb) ?? [];
 
   const title =
-    busy === "updating"
-      ? t("Updating Hamm")
-      : busy === "runtimes"
-        ? t("Preparing Components")
-        : busy === "scan"
-          ? t("Scanning PC")
-          : busy === "remove"
-            ? t("Uninstalling Updates")
-            : busy === "restart"
-              ? t("Restarting Windows")
-              : canRestart
-                ? t("Restart Required")
-                : canUninstall
-                  ? t("Updates Detected")
-                  : removals
-                    ? t("Process Complete")
-                    : hasScanned
-                      ? t("System Ready")
-                      : t("Hamm");
+    busy === "fusing"
+      ? t("Switching to v{{version}}", { version: updateVersion ?? version })
+      : busy === "updating"
+        ? t("Updating Hamm")
+        : busy === "runtimes"
+          ? t("Preparing Components")
+          : busy === "scan"
+            ? t("Scanning PC")
+            : busy === "remove"
+              ? t("Uninstalling Updates")
+              : busy === "restart"
+                ? t("Restarting Windows")
+                : canRestart
+                  ? t("Restart Required")
+                  : canUninstall
+                    ? t("Updates Detected")
+                    : removals
+                      ? t("Process Complete")
+                      : hasScanned
+                        ? t("System Ready")
+                        : t("Hamm");
 
-  const displayVersion = busy === "updating" && updateVersion ? updateVersion : version;
+  const displayVersion =
+    (busy === "updating" || busy === "fusing") && updateVersion ? updateVersion : version;
 
   const scanStageText =
     percent < 24
@@ -454,41 +473,57 @@ export function App() {
           : t("Verifying system state…");
 
   const description =
-    busy === "updating"
-      ? t("Downloading the latest version from GitHub. Hamm will restart automatically.")
-      : busy === "runtimes"
-        ? t("Installing missing Visual C++ and DirectX components automatically before continuing.")
-        : busy === "scan"
-          ? t("Inspecting your system hardware and Windows hotfixes before taking any action.")
-          : busy === "remove"
-            ? t("Removing detected updates cleanly in the background without automatic restart.")
-            : busy === "restart"
-              ? t("Windows is preparing to restart your computer.")
-              : canUninstall
-                ? t("Found {{kbs}} installed on this PC. Do you want to uninstall them now?", {
-                    kbs: installedKbs.join(", "),
-                  })
-                : removals
-                  ? removedKbs.length > 0
-                    ? t("Uninstalled {{kbs}} cleanly. Everything is ready.", {
-                        kbs: removedKbs.join(", "),
-                      })
-                    : t("No installed target updates needed removal.")
-                  : hasScanned
-                    ? t("None of the target updates (KB5132061, KB5070311, KB5127648) are installed.")
-                    : t("We will check if any conflicting Windows updates are installed before making changes.");
+    busy === "fusing"
+      ? t("Fusing cleanly into the updated version…")
+      : busy === "updating"
+        ? t("Downloading the latest version from GitHub. Hamm will restart automatically.")
+        : busy === "runtimes"
+          ? t("Installing missing Visual C++ and DirectX components automatically before continuing.")
+          : busy === "scan"
+            ? t("Inspecting your system hardware and Windows hotfixes before taking any action.")
+            : busy === "remove"
+              ? t("Removing detected updates cleanly in the background without automatic restart.")
+              : busy === "restart"
+                ? t("Windows is preparing to restart your computer.")
+                : canUninstall
+                  ? t("Found {{kbs}} installed on this PC. Do you want to uninstall them now?", {
+                      kbs: installedKbs.join(", "),
+                    })
+                  : removals
+                    ? removedKbs.length > 0
+                      ? t("Uninstalled {{kbs}} cleanly. Everything is ready.", {
+                          kbs: removedKbs.join(", "),
+                        })
+                      : t("No installed target updates needed removal.")
+                    : hasScanned
+                      ? t("None of the target updates (KB5132061, KB5070311, KB5127648) are installed.")
+                      : t("We will check if any conflicting Windows updates are installed before making changes.");
 
   const progress =
-    busy === "updating" || busy === "runtimes" || busy === "scan" || busy === "remove"
+    busy === "updating" ||
+    busy === "fusing" ||
+    busy === "runtimes" ||
+    busy === "scan" ||
+    busy === "remove"
       ? { phase: busy, loaded: percent, total: 100 }
       : undefined;
 
   return (
-    <div className="hydra-root">
+    <div
+      className={`hydra-root${handoff ? " hydra-root--handoff" : ""}${
+        busy === "fusing" ? " hydra-root--fusing-out" : ""
+      }`}
+    >
       <CloudsBackground />
 
       <AppTitleBar
-        busy={busy === "updating" || busy === "runtimes" || busy === "remove" || busy === "restart"}
+        busy={
+          busy === "updating" ||
+          busy === "fusing" ||
+          busy === "runtimes" ||
+          busy === "remove" ||
+          busy === "restart"
+        }
         visible={uiVisible}
         onOpenChangelog={() => setShowWhatsNew(true)}
       />
@@ -546,7 +581,9 @@ export function App() {
               <div className="hydra-progress-meta">
                 <strong>{percent}%</strong>
                 <span>
-                  {busy === "updating"
+                  {busy === "fusing"
+                    ? `Ver. ${updateVersion ?? version}`
+                    : busy === "updating"
                     ? `${formatMegabytes(updateProgress.downloadedBytes)} / ${formatMegabytes(updateProgress.totalBytes)}`
                     : busy === "runtimes" && runtimeProgress
                       ? `${runtimeProgress.label} (${runtimeProgress.current}/${runtimeProgress.total})`

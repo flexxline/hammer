@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import {
   PortableUpdater,
+  buildPortableCleanupScript,
   buildPortableSwapScript,
   isAllowedDownloadUrl,
   isNewerVersion,
@@ -128,6 +129,72 @@ test(
     const stagedMatch = /\$src = '([^']+)'/.exec(spawnedScript);
     if (stagedMatch?.[1]) {
       await unlink(stagedMatch[1]).catch(() => undefined);
+    }
+  },
+);
+
+test(
+  "PortableUpdater.install uses seamless launchHandoff when available and skips fallback swapper",
+  { skip: process.platform !== "win32" },
+  async () => {
+    const payload = Buffer.from("hamm-handoff-binary");
+    const sha256 = createHash("sha256").update(payload).digest("hex");
+    let swapperCalled = false;
+    let fusedVersion = "";
+    let quitFused: boolean | null = null;
+    let receivedTarget = "";
+    let stagedPath = "";
+
+    const updater = new PortableUpdater({
+      currentVersion: "1.5.4",
+      portableExe: "C:\\Games\\Hamm.exe",
+      isPackaged: true,
+      onProgress: () => undefined,
+      onBeginFusing: (next) => {
+        fusedVersion = next;
+      },
+      launchHandoff: async ({ stagingPath, targetExe }) => {
+        stagedPath = stagingPath;
+        receivedTarget = targetExe;
+        return true;
+      },
+      launchSwapper: () => {
+        swapperCalled = true;
+      },
+      onQuit: (fused) => {
+        quitFused = fused;
+      },
+      fetchImpl: async (input) => {
+        const url = String(input);
+        if (url.endsWith("latest-portable.json")) {
+          return new Response(
+            JSON.stringify({
+              version: "1.5.5",
+              url: "https://github.com/flexxline/hammer/releases/download/v1.5.5/Hamm-1.5.5-x64-portable.exe",
+              sha256,
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          );
+        }
+        return new Response(payload, {
+          status: 200,
+          headers: { "content-length": String(payload.byteLength) },
+        });
+      },
+    });
+
+    await updater.check();
+    await updater.install();
+
+    assert.equal(fusedVersion, "1.5.5");
+    assert.equal(receivedTarget, "C:\\Games\\Hamm.exe");
+    assert.equal(swapperCalled, false);
+    assert.equal(quitFused, true);
+    assert.equal(updater.isUpdating, false);
+    assert.match(buildPortableCleanupScript(123, [stagedPath]), /Remove-Item/);
+
+    if (stagedPath) {
+      await unlink(stagedPath).catch(() => undefined);
     }
   },
 );

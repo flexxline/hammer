@@ -10,6 +10,19 @@ export interface ChangelogRelease {
 
 export const RELEASE_NOTES: readonly ChangelogRelease[] = [
   {
+    version: "1.5.5",
+    entries: [
+      {
+        kind: "+",
+        textKey: "Added seamless animated cross-fade update transition with in-place replacement",
+      },
+      {
+        kind: "/",
+        textKey: "Preserved original portable executable path and settings during instant self-updates",
+      },
+    ],
+  },
+  {
     version: "1.5.4",
     entries: [
       {

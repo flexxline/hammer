@@ -40,6 +40,7 @@ export function AppTitleBar({
   function selectLanguage(code: string | null) {
     if (!code) return;
     localStorage.setItem("hamm.language", code);
+    void window.hamm.savePref("language", code);
     void i18n.changeLanguage(code);
   }
 

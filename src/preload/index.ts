@@ -1,6 +1,10 @@
 import { contextBridge, ipcRenderer } from "electron";
 import { ipc } from "../shared/hamm";
-import type { HammApi, RuntimeProgress, SelfUpdateProgress } from "../shared/hamm";
+import type {
+  HammApi,
+  RuntimeProgress,
+  SelfUpdateProgress,
+} from "../shared/hamm";
 
 function subscribe(channel: string, listener: (...args: unknown[]) => void) {
   ipcRenderer.on(channel, listener);
@@ -15,6 +19,9 @@ const hamm: HammApi = {
   check: () => ipcRenderer.invoke(ipc.check),
   remove: (approval) => ipcRenderer.invoke(ipc.remove, approval),
   restart: () => ipcRenderer.invoke(ipc.restart),
+  getLaunchContext: () => ipcRenderer.invoke(ipc.launchContext),
+  savePref: (key, value) => ipcRenderer.invoke(ipc.savePref, key, value),
+  notifyRendererReady: () => ipcRenderer.invoke(ipc.rendererReady),
   checkSelfUpdate: () => ipcRenderer.invoke(ipc.selfUpdateCheck),
   installSelfUpdate: () => ipcRenderer.invoke(ipc.selfUpdateInstall),
   onSelfUpdateProgress: (callback) =>
@@ -22,6 +29,10 @@ const hamm: HammApi = {
       if (progress && typeof progress === "object") {
         callback(progress as SelfUpdateProgress);
       }
+    }),
+  onSelfUpdateFusing: (callback) =>
+    subscribe(ipc.selfUpdateFusing, (_event, nextVersion) => {
+      if (typeof nextVersion === "string") callback(nextVersion);
     }),
   scanRuntimes: () => ipcRenderer.invoke(ipc.runtimesScan),
   installMissingRuntimes: () => ipcRenderer.invoke(ipc.runtimesInstall),

@@ -85,9 +85,10 @@ export function buildPortableSwapScript(
   pid: number,
   stagingPath: string,
   targetExe: string,
+  relaunch = true,
 ): string {
   const psQuote = (p: string) => p.replaceAll("'", "''");
-  return [
+  const lines = [
     `Wait-Process -Id ${pid} -Timeout 15 -ErrorAction SilentlyContinue`,
     `$src = '${psQuote(stagingPath)}'`,
     `$dst = '${psQuote(targetExe)}'`,
@@ -102,10 +103,35 @@ export function buildPortableSwapScript(
     "  }",
     "}",
     "Remove-Item -LiteralPath $src -Force -ErrorAction SilentlyContinue",
-    "if ($copied) {",
-    "  Start-Process -FilePath $dst -WorkingDirectory (Split-Path -LiteralPath $dst)",
-    "}",
+  ];
+  if (relaunch) {
+    lines.push("if ($copied) {");
+    lines.push("  Start-Process -FilePath $dst -WorkingDirectory (Split-Path -LiteralPath $dst)");
+    lines.push("}");
+  }
+  return lines.join("\n");
+}
+
+export function buildPortableCleanupScript(
+  pid: number,
+  paths: readonly string[],
+): string {
+  const psQuote = (p: string) => p.replaceAll("'", "''");
+  const removals = paths
+    .filter(Boolean)
+    .map((item) => `Remove-Item -LiteralPath '${psQuote(item)}' -Recurse -Force -ErrorAction SilentlyContinue`);
+  return [
+    `Wait-Process -Id ${pid} -Timeout 15 -ErrorAction SilentlyContinue`,
+    "Start-Sleep -Milliseconds 300",
+    ...removals,
   ].join("\n");
+}
+
+export interface HandoffLaunchRequest {
+  stagingPath: string;
+  targetExe: string;
+  nextVersion: string;
+  signalPath: string;
 }
 
 async function fetchWithValidatedRedirects(
@@ -135,6 +161,33 @@ async function fetchWithValidatedRedirects(
   throw new Error("Too many update redirects.");
 }
 
+export function spawnDetachedPowerShell(script: string): void {
+  const system32 = win32.join(
+    process.env.SystemRoot || "C:\\Windows",
+    "System32",
+  );
+  const powershell = win32.join(
+    system32,
+    "WindowsPowerShell",
+    "v1.0",
+    "powershell.exe",
+  );
+  const child = spawn(
+    powershell,
+    [
+      "-NoLogo",
+      "-NoProfile",
+      "-NonInteractive",
+      "-WindowStyle",
+      "Hidden",
+      "-EncodedCommand",
+      Buffer.from(script, "utf16le").toString("base64"),
+    ],
+    { cwd: system32, detached: true, stdio: "ignore", windowsHide: true },
+  );
+  child.unref();
+}
+
 export class PortableUpdater {
   private pending: PortableManifest | null = null;
   private installing = false;
@@ -142,53 +195,32 @@ export class PortableUpdater {
   private readonly portableExe: string | undefined;
   private readonly isPackaged: boolean;
   private readonly onProgress: (progress: SelfUpdateProgress) => void;
-  private readonly onQuit: () => void;
+  private readonly onBeginFusing?: (nextVersion: string) => void;
+  private readonly onQuit: (fused: boolean) => void;
   private readonly fetchImpl: typeof fetch;
   private readonly launchSwapper: (script: string) => void;
+  private readonly launchHandoff?: (request: HandoffLaunchRequest) => Promise<boolean>;
 
   constructor(options: {
     currentVersion: string;
     portableExe: string | undefined;
     isPackaged: boolean;
     onProgress: (progress: SelfUpdateProgress) => void;
-    onQuit: () => void;
+    onBeginFusing?: (nextVersion: string) => void;
+    onQuit: (fused: boolean) => void;
     fetchImpl?: typeof fetch;
     launchSwapper?: (script: string) => void;
+    launchHandoff?: (request: HandoffLaunchRequest) => Promise<boolean>;
   }) {
     this.currentVersion = options.currentVersion;
     this.portableExe = options.portableExe;
     this.isPackaged = options.isPackaged;
     this.onProgress = options.onProgress;
+    this.onBeginFusing = options.onBeginFusing;
     this.onQuit = options.onQuit;
     this.fetchImpl = options.fetchImpl ?? fetch;
-    this.launchSwapper =
-      options.launchSwapper ??
-      ((script) => {
-        const system32 = win32.join(
-          process.env.SystemRoot || "C:\\Windows",
-          "System32",
-        );
-        const powershell = win32.join(
-          system32,
-          "WindowsPowerShell",
-          "v1.0",
-          "powershell.exe",
-        );
-        const child = spawn(
-          powershell,
-          [
-            "-NoLogo",
-            "-NoProfile",
-            "-NonInteractive",
-            "-WindowStyle",
-            "Hidden",
-            "-EncodedCommand",
-            Buffer.from(script, "utf16le").toString("base64"),
-          ],
-          { cwd: system32, detached: true, stdio: "ignore", windowsHide: true },
-        );
-        child.unref();
-      });
+    this.launchSwapper = options.launchSwapper ?? spawnDetachedPowerShell;
+    this.launchHandoff = options.launchHandoff;
   }
 
   get isUpdating(): boolean {
@@ -303,12 +335,32 @@ export class PortableUpdater {
         throw new Error("Update integrity verification failed (SHA-256 mismatch).");
       }
 
-      const script = buildPortableSwapScript(process.pid, stagingPath, targetExe);
-      this.launchSwapper(script);
       this.pending = null;
+      this.onBeginFusing?.(manifest.version);
+
+      let handedOff = false;
+      if (this.launchHandoff) {
+        const signalPath = join(tmpdir(), `hamm-ready-${process.pid}.signal`);
+        try {
+          handedOff = await this.launchHandoff({
+            stagingPath,
+            targetExe,
+            nextVersion: manifest.version,
+            signalPath,
+          });
+        } catch {
+          handedOff = false;
+        }
+      }
+
+      if (!handedOff) {
+        const script = buildPortableSwapScript(process.pid, stagingPath, targetExe);
+        this.launchSwapper(script);
+      }
+
       // Clear installing lock before onQuit so close guards never block self-restart.
       this.installing = false;
-      this.onQuit();
+      this.onQuit(handedOff);
     } finally {
       this.installing = false;
     }

@@ -10,6 +10,10 @@ export const ipc = {
   selfUpdateCheck: "hamm:self-update-check",
   selfUpdateInstall: "hamm:self-update-install",
   selfUpdateProgress: "hamm:self-update-progress",
+  selfUpdateFusing: "hamm:self-update-fusing",
+  launchContext: "hamm:launch-context",
+  savePref: "hamm:save-pref",
+  rendererReady: "hamm:renderer-ready",
   runtimesScan: "hamm:runtimes-scan",
   runtimesInstall: "hamm:runtimes-install",
   runtimesProgress: "hamm:runtimes-progress",
@@ -141,6 +145,12 @@ export interface RemovalResult {
   complete: boolean;
 }
 
+export interface LaunchContext {
+  handoff: boolean;
+  language?: string;
+  lastVersion?: string;
+}
+
 export type Reply<T> = { ok: true; value: T } | { ok: false; error: string };
 
 export interface HammApi {
@@ -149,9 +159,13 @@ export interface HammApi {
   check(): Promise<Reply<CheckResult>>;
   remove(approval: string): Promise<Reply<RemovalResult>>;
   restart(): Promise<Reply<void>>;
+  getLaunchContext(): Promise<Reply<LaunchContext>>;
+  savePref(key: "language" | "lastVersion", value: string): Promise<Reply<void>>;
+  notifyRendererReady(): Promise<Reply<void>>;
   checkSelfUpdate(): Promise<Reply<SelfUpdateInfo>>;
   installSelfUpdate(): Promise<Reply<void>>;
   onSelfUpdateProgress(callback: (progress: SelfUpdateProgress) => void): () => void;
+  onSelfUpdateFusing(callback: (version: string) => void): () => void;
   scanRuntimes(): Promise<Reply<RuntimesReport>>;
   installMissingRuntimes(): Promise<Reply<RuntimeInstallResult>>;
   onRuntimesProgress(callback: (progress: RuntimeProgress) => void): () => void;

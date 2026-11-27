@@ -1,13 +1,20 @@
 import { app, BrowserWindow, ipcMain, Menu, session } from "electron";
-import { execFile } from "node:child_process";
-import { cpus, totalmem } from "node:os";
+import { execFile, spawn } from "node:child_process";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFile } from "node:fs/promises";
+import { cpus, tmpdir, totalmem } from "node:os";
 import { join, win32 } from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import icon from "../../build/icon.png?asset";
 import { ipc } from "../shared/hamm";
-import type { HardwareProfile, Reply } from "../shared/hamm";
-import { PortableUpdater } from "./services/portable-updater";
+import type { HardwareProfile, LaunchContext, Reply } from "../shared/hamm";
+import {
+  PortableUpdater,
+  buildPortableCleanupScript,
+  buildPortableSwapScript,
+  spawnDetachedPowerShell,
+} from "./services/portable-updater";
 import { installMissingRuntimes, scanRuntimes } from "./services/runtimes";
 import {
   cleanFiveMCache,
@@ -26,9 +33,113 @@ const rendererUrl =
   !app.isPackaged && process.env.ELECTRON_RENDERER_URL
     ? new URL(process.env.ELECTRON_RENDERER_URL).href
     : pathToFileURL(mainPage).href;
+
+const handoffOldPid = Number.parseInt(process.env.HAMM_HANDOFF_OLD_PID ?? "", 10);
+const isHandoffArrival = Number.isFinite(handoffOldPid) && handoffOldPid > 0;
+const handoffTargetExe = process.env.HAMM_HANDOFF_TARGET_EXE;
+const handoffStagingExe = process.env.HAMM_HANDOFF_STAGING_EXE;
+const handoffSignalPath = process.env.HAMM_HANDOFF_SIGNAL;
+const handoffBoundsRaw = process.env.HAMM_HANDOFF_BOUNDS;
+const effectivePortableExe = handoffTargetExe || process.env.PORTABLE_EXECUTABLE_FILE;
+const handoffUserData = isHandoffArrival
+  ? join(tmpdir(), `hamm-handoff-profile-${process.pid}`)
+  : null;
+if (handoffUserData) {
+  app.setPath("userData", handoffUserData);
+}
+
+const prefsPath = join(app.getPath("appData"), "hamm-prefs.json");
 let mainWindow: BrowserWindow | null = null;
 let servicingTools = false;
 let allowForceQuit = false;
+let handoffInstallComplete = !isHandoffArrival;
+let resolveRendererReady: (() => void) | null = null;
+
+function readPrefs(): { language?: string; lastVersion?: string } {
+  try {
+    if (!existsSync(prefsPath)) return {};
+    const parsed = JSON.parse(readFileSync(prefsPath, "utf8")) as Record<string, unknown>;
+    return {
+      ...(typeof parsed.language === "string" ? { language: parsed.language } : {}),
+      ...(typeof parsed.lastVersion === "string" ? { lastVersion: parsed.lastVersion } : {}),
+    };
+  } catch {
+    return {};
+  }
+}
+
+function writePref(key: "language" | "lastVersion", value: string): void {
+  const current = readPrefs();
+  current[key] = value;
+  try {
+    writeFileSync(prefsPath, JSON.stringify(current, null, 2), "utf8");
+  } catch {
+    // Ignore preference persistence errors in restricted profiles.
+  }
+}
+
+function animateWindowOpacity(
+  win: BrowserWindow,
+  from: number,
+  to: number,
+  durationMs: number,
+): Promise<void> {
+  return new Promise((resolve) => {
+    if (win.isDestroyed()) {
+      resolve();
+      return;
+    }
+    const start = Date.now();
+    const timer = setInterval(() => {
+      if (win.isDestroyed()) {
+        clearInterval(timer);
+        resolve();
+        return;
+      }
+      const raw = Math.min(1, (Date.now() - start) / Math.max(1, durationMs));
+      const eased = 1 - Math.pow(1 - raw, 3);
+      win.setOpacity(from + (to - from) * eased);
+      if (raw >= 1) {
+        clearInterval(timer);
+        resolve();
+      }
+    }, 16);
+  });
+}
+
+function isProcessAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function installTargetFromHandoff(
+  oldPid: number,
+  stagingExe: string,
+  targetExe: string,
+): Promise<void> {
+  try {
+    const waitDeadline = Date.now() + 10_000;
+    while (Date.now() < waitDeadline && isProcessAlive(oldPid)) {
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    await new Promise((r) => setTimeout(r, 250));
+    for (let attempt = 0; attempt < 40; attempt++) {
+      try {
+        await copyFile(stagingExe, targetExe);
+        handoffInstallComplete = true;
+        return;
+      } catch {
+        await new Promise((r) => setTimeout(r, 250));
+      }
+    }
+  } catch {
+    // Cleanup fallback on quit will ensure replacement if file remained locked.
+  }
+}
 
 const controller = new UpdateController(
   createWindowsUpdates((stage) => {
@@ -38,16 +149,54 @@ const controller = new UpdateController(
 
 const updater = new PortableUpdater({
   currentVersion: app.getVersion(),
-  portableExe: process.env.PORTABLE_EXECUTABLE_FILE,
+  portableExe: effectivePortableExe,
   isPackaged: app.isPackaged,
   onProgress: (progress) => {
     mainWindow?.webContents.send(ipc.selfUpdateProgress, progress);
   },
-  onQuit: () => {
+  onBeginFusing: (nextVersion) => {
+    mainWindow?.webContents.send(ipc.selfUpdateFusing, nextVersion);
+  },
+  launchHandoff: async ({ stagingPath, targetExe, signalPath }) => {
+    const bounds = mainWindow && !mainWindow.isDestroyed() ? mainWindow.getBounds() : null;
+    const child = spawn(stagingPath, [], {
+      detached: true,
+      stdio: "ignore",
+      windowsHide: false,
+      env: {
+        ...process.env,
+        HAMM_HANDOFF_OLD_PID: String(process.pid),
+        HAMM_HANDOFF_TARGET_EXE: targetExe,
+        HAMM_HANDOFF_STAGING_EXE: stagingPath,
+        HAMM_HANDOFF_SIGNAL: signalPath,
+        HAMM_HANDOFF_BOUNDS: JSON.stringify(bounds),
+      },
+    });
+    let spawnFailed = false;
+    child.once("error", () => {
+      spawnFailed = true;
+    });
+    child.unref();
+
+    const deadline = Date.now() + 12_000;
+    while (Date.now() < deadline && !spawnFailed) {
+      if (existsSync(signalPath)) return true;
+      await new Promise((r) => setTimeout(r, 35));
+    }
+    return !spawnFailed && existsSync(signalPath);
+  },
+  onQuit: (fused) => {
     allowForceQuit = true;
-    mainWindow?.destroy();
-    app.quit();
-    setTimeout(() => app.exit(0), 250).unref();
+    const finishQuit = () => {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.destroy();
+      app.quit();
+      setTimeout(() => app.exit(0), 200).unref();
+    };
+    if (fused && mainWindow && !mainWindow.isDestroyed()) {
+      void animateWindowOpacity(mainWindow, 1, 0, 260).then(finishQuit);
+    } else {
+      finishQuit();
+    }
   },
 });
 
@@ -126,17 +275,37 @@ function register<T>(
   );
 }
 
+function parseHandoffPosition(): { x?: number; y?: number } {
+  if (!isHandoffArrival || !handoffBoundsRaw) return {};
+  try {
+    const parsed = JSON.parse(handoffBoundsRaw) as { x?: unknown; y?: unknown } | null;
+    if (parsed && typeof parsed.x === "number" && typeof parsed.y === "number") {
+      return { x: Math.round(parsed.x), y: Math.round(parsed.y) };
+    }
+  } catch {
+    // Ignore malformed bounds and let Electron center window.
+  }
+  return {};
+}
+
 function showMainWindow() {
+  const rendererPainted = new Promise<void>((resolve) => {
+    resolveRendererReady = resolve;
+    setTimeout(resolve, 900).unref();
+  });
+  const pos = parseHandoffPosition();
   const window = new BrowserWindow({
     title: "Hamm",
     width: 660,
     height: 660,
+    ...pos,
     resizable: false,
     backgroundColor: "#000000",
     frame: false,
     maximizable: false,
     icon,
     show: false,
+    opacity: isHandoffArrival ? 0 : 1,
     webPreferences: {
       preload: join(__dirname, "../preload/index.js"),
       contextIsolation: true,
@@ -161,11 +330,36 @@ function showMainWindow() {
   window.on("closed", () => {
     mainWindow = null;
   });
-  window.once("ready-to-show", () => window.show());
+  window.once("ready-to-show", () => {
+    if (!isHandoffArrival) {
+      window.show();
+      return;
+    }
+    void rendererPainted.then(async () => {
+      if (window.isDestroyed()) return;
+      window.setAlwaysOnTop(true);
+      window.setOpacity(0);
+      window.show();
+      if (handoffSignalPath) {
+        try {
+          writeFileSync(handoffSignalPath, "ready", "utf8");
+        } catch {
+          // Ignore signal write errors.
+        }
+      }
+      await animateWindowOpacity(window, 0, 1, 320);
+      if (!window.isDestroyed()) {
+        window.setOpacity(1);
+        window.setAlwaysOnTop(false);
+        window.focus();
+      }
+    });
+  });
   void window.loadURL(rendererUrl);
 }
 
-if (!app.requestSingleInstanceLock()) {
+const hasInstanceLock = isHandoffArrival || app.requestSingleInstanceLock();
+if (!hasInstanceLock) {
   app.quit();
 } else {
   app.setAppUserModelId(appId);
@@ -174,12 +368,53 @@ if (!app.requestSingleInstanceLock()) {
     mainWindow?.focus();
   });
   app.on("window-all-closed", () => app.quit());
+  app.on("will-quit", () => {
+    if (!isHandoffArrival) return;
+    if (!handoffInstallComplete && handoffStagingExe && handoffTargetExe) {
+      const swapOnly = buildPortableSwapScript(
+        handoffOldPid,
+        handoffStagingExe,
+        handoffTargetExe,
+        false,
+      );
+      const cleanOthers = buildPortableCleanupScript(process.pid, [
+        handoffSignalPath ?? "",
+        handoffUserData ?? "",
+      ]);
+      spawnDetachedPowerShell(`${swapOnly}\n${cleanOthers}`);
+      return;
+    }
+    const toRemove = [
+      handoffStagingExe ?? "",
+      handoffSignalPath ?? "",
+      handoffUserData ?? "",
+    ].filter(Boolean);
+    if (toRemove.length > 0) {
+      spawnDetachedPowerShell(buildPortableCleanupScript(process.pid, toRemove));
+    }
+  });
   void app.whenReady().then(() => {
+    if (isHandoffArrival && handoffStagingExe && handoffTargetExe) {
+      void installTargetFromHandoff(handoffOldPid, handoffStagingExe, handoffTargetExe);
+    }
     Menu.setApplicationMenu(null);
     session.defaultSession.setPermissionRequestHandler(
       (_contents, _permission, callback) => callback(false),
     );
     session.defaultSession.setPermissionCheckHandler(() => false);
+    register(ipc.launchContext, 0, async (): Promise<LaunchContext> => ({
+      handoff: isHandoffArrival,
+      ...readPrefs(),
+    }));
+    register(ipc.savePref, 2, async ([key, value]) => {
+      if ((key === "language" || key === "lastVersion") && typeof value === "string") {
+        writePref(key, value);
+      }
+    });
+    register(ipc.rendererReady, 0, async () => {
+      resolveRendererReady?.();
+      resolveRendererReady = null;
+    });
     register(ipc.system, 0, () => controller.system());
     register(ipc.profile, 0, readHardwareProfile);
     register(ipc.check, 0, () => controller.check());
