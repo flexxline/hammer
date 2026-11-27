@@ -29,7 +29,15 @@ jobs:
         run: npm run typecheck
 
       - name: Run tests
-        run: npm test
+        shell: pwsh
+        run: |
+          $out = (npm test 2>&1 | Out-String)
+          Write-Host $out
+          if ($LASTEXITCODE -ne 0) {
+            $esc = $out.Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A')
+            Write-Host "::error::$esc"
+            exit $LASTEXITCODE
+          }
 
       - name: Build Windows portable & setup
         run: npm run build:win -- --x64
