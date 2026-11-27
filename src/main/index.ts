@@ -8,6 +8,14 @@ import icon from "../../build/icon.png?asset";
 import { ipc } from "../shared/hamm";
 import type { HardwareProfile, Reply } from "../shared/hamm";
 import { PortableUpdater } from "./services/portable-updater";
+import { installMissingRuntimes, scanRuntimes } from "./services/runtimes";
+import {
+  cleanFiveMCache,
+  getToolsStatus,
+  installWindowsUpdates,
+  openExternalDestination,
+  syncClock,
+} from "./services/system-tools";
 import { UpdateController } from "./services/update-controller";
 import { createWindowsUpdates } from "./services/windows-updates";
 
@@ -19,6 +27,7 @@ const rendererUrl =
     ? new URL(process.env.ELECTRON_RENDERER_URL).href
     : pathToFileURL(mainPage).href;
 let mainWindow: BrowserWindow | null = null;
+let servicingTools = false;
 
 const controller = new UpdateController(
   createWindowsUpdates((stage) => {
@@ -37,6 +46,16 @@ const updater = new PortableUpdater({
     app.quit();
   },
 });
+
+async function withToolsLock<T>(action: () => Promise<T>): Promise<T> {
+  if (servicingTools) throw new Error("Another operation is already in progress.");
+  servicingTools = true;
+  try {
+    return await action();
+  } finally {
+    servicingTools = false;
+  }
+}
 
 async function readHardwareProfile(): Promise<HardwareProfile> {
   const cpuThreads = Math.max(1, cpus().length);
@@ -130,7 +149,7 @@ function showMainWindow() {
   });
   window.webContents.on("will-redirect", (event) => event.preventDefault());
   window.on("close", (event) => {
-    if (!controller.isServicing && !updater.isUpdating) return;
+    if (!controller.isServicing && !updater.isUpdating && !servicingTools) return;
     event.preventDefault();
     window.webContents.send(ipc.closeBlocked);
   });
@@ -168,6 +187,21 @@ if (!app.requestSingleInstanceLock()) {
     register(ipc.restart, 0, () => controller.restart());
     register(ipc.selfUpdateCheck, 0, () => updater.check());
     register(ipc.selfUpdateInstall, 0, () => updater.install());
+    register(ipc.runtimesScan, 0, scanRuntimes);
+    register(ipc.runtimesInstall, 0, () =>
+      withToolsLock(() =>
+        installMissingRuntimes((progress) => {
+          mainWindow?.webContents.send(ipc.runtimesProgress, progress);
+        }),
+      ),
+    );
+    register(ipc.toolsStatus, 0, getToolsStatus);
+    register(ipc.windowsUpdatesInstall, 0, () => withToolsLock(installWindowsUpdates));
+    register(ipc.fiveMClean, 1, ([emptyBin]) =>
+      withToolsLock(() => cleanFiveMCache(Boolean(emptyBin))),
+    );
+    register(ipc.clockSync, 0, () => withToolsLock(syncClock));
+    register(ipc.openExternal, 1, ([dest]) => openExternalDestination(dest));
     register(ipc.minimize, 0, async () => {
       mainWindow?.minimize();
     });

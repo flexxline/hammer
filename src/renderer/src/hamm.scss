@@ -196,6 +196,13 @@
   gap: 12px;
 }
 
+.hydra-secondary-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
 .hydra-secondary-link {
   color: rgba(255, 255, 255, 0.65);
   font-size: 13.5px;

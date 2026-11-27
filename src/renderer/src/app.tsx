@@ -7,6 +7,8 @@ import type {
   Kb,
   Removal,
   Reply,
+  RuntimeProgress,
+  RuntimesReport,
   SelfUpdateProgress,
 } from "../../shared/hamm";
 import { AppTitleBar } from "./components/app-title-bar/app-title-bar";
@@ -14,10 +16,12 @@ import { Button } from "./components/button/button";
 import { CloudsBackground } from "./components/clouds-background/clouds-background";
 import { ConfirmationModal } from "./components/confirmation-modal/confirmation-modal";
 import { InstallProgressBar } from "./components/setup-modal/install-progress-bar";
+import { ToolsModal } from "./components/tools-modal/tools-modal";
+import { WhatsNewModal } from "./components/whats-new-modal/whats-new-modal";
 import logo from "./assets/ham.png";
 import "./hamm.scss";
 
-type BusyState = "updating" | "scan" | "remove" | "restart";
+type BusyState = "updating" | "runtimes" | "scan" | "remove" | "restart";
 type ConfirmAction = "remove" | "restart";
 
 interface PanelError {
@@ -73,6 +77,10 @@ export function App() {
     downloadedBytes: 0,
     totalBytes: 0,
   });
+  const [runtimeProgress, setRuntimeProgress] = useState<RuntimeProgress | null>(null);
+  const [runtimes, setRuntimes] = useState<RuntimesReport | null>(null);
+  const [showTools, setShowTools] = useState(false);
+  const [showWhatsNew, setShowWhatsNew] = useState(false);
   const [profile, setProfile] = useState<HardwareProfile | null>(null);
   const [checkResult, setCheckResult] = useState<CheckResult | null>(null);
   const [removals, setRemovals] = useState<Removal[] | null>(null);
@@ -82,6 +90,15 @@ export function App() {
   const working = useRef(false);
   const mounted = useRef(true);
 
+  const refreshRuntimes = useCallback(async () => {
+    try {
+      const report = await unwrap(window.hamm.scanRuntimes());
+      if (mounted.current) setRuntimes(report);
+    } catch {
+      // Ignore transient runtime read errors during modal refresh.
+    }
+  }, []);
+
   useEffect(() => {
     mounted.current = true;
     const t1 = window.setTimeout(() => setLogoShown(true), 100);
@@ -90,6 +107,11 @@ export function App() {
     const unsubUpdate = window.hamm.onSelfUpdateProgress((progress) => {
       if (!mounted.current) return;
       setUpdateProgress(progress);
+      setPercent(progress.percent);
+    });
+    const unsubRuntime = window.hamm.onRuntimesProgress((progress) => {
+      if (!mounted.current) return;
+      setRuntimeProgress(progress);
       setPercent(progress.percent);
     });
     const unsubClose = window.hamm.onCloseBlocked(() => {
@@ -103,13 +125,16 @@ export function App() {
     void (async () => {
       try {
         const info = await unwrap(window.hamm.checkSelfUpdate());
-        if (!mounted.current || !info.available || working.current) return;
-        working.current = true;
-        setUpdateVersion(info.version ?? null);
-        setBusy("updating");
-        setPercent(0);
-        setUpdateProgress({ percent: 0, downloadedBytes: 0, totalBytes: 0 });
-        await unwrap(window.hamm.installSelfUpdate());
+        if (!mounted.current) return;
+        if (info.available && !working.current) {
+          working.current = true;
+          setUpdateVersion(info.version ?? null);
+          setBusy("updating");
+          setPercent(0);
+          setUpdateProgress({ percent: 0, downloadedBytes: 0, totalBytes: 0 });
+          await unwrap(window.hamm.installSelfUpdate());
+          return;
+        }
       } catch (error) {
         if (mounted.current && working.current) {
           const msg = (error as Error).message;
@@ -122,6 +147,46 @@ export function App() {
           working.current = false;
         }
       }
+
+      // Automatically install missing VC++ & DirectX runtimes before doing anything else.
+      try {
+        const initialRuntimes = await unwrap(window.hamm.scanRuntimes());
+        if (!mounted.current) return;
+        setRuntimes(initialRuntimes);
+
+        if (initialRuntimes.missingCount > 0 && !working.current) {
+          working.current = true;
+          setBusy("runtimes");
+          setPercent(3);
+          setRuntimeProgress({
+            label: "Microsoft Visual C++ & DirectX",
+            current: 1,
+            total: initialRuntimes.missingCount,
+            percent: 3,
+          });
+          const installResult = await unwrap(window.hamm.installMissingRuntimes());
+          if (!mounted.current) return;
+          setRuntimes(installResult.report);
+          if (installResult.restartRequired) {
+            setRestartRequired(true);
+          }
+          setBusy(null);
+          working.current = false;
+        }
+      } catch {
+        if (mounted.current) {
+          setBusy(null);
+          working.current = false;
+        }
+      }
+
+      if (mounted.current && localStorage.getItem("hamm.lastVersion") !== version) {
+        window.setTimeout(() => {
+          if (mounted.current && !working.current) {
+            setShowWhatsNew(true);
+          }
+        }, 2600);
+      }
     })();
 
     return () => {
@@ -130,9 +195,15 @@ export function App() {
       window.clearTimeout(t2);
       window.clearTimeout(t3);
       unsubUpdate();
+      unsubRuntime();
       unsubClose();
     };
   }, [t]);
+
+  const closeWhatsNew = () => {
+    localStorage.setItem("hamm.lastVersion", version);
+    setShowWhatsNew(false);
+  };
 
   const scan = useCallback(async () => {
     if (working.current) return;
@@ -334,21 +405,23 @@ export function App() {
   const title =
     busy === "updating"
       ? t("Updating Hamm")
-      : busy === "scan"
-        ? t("Scanning PC")
-        : busy === "remove"
-          ? t("Uninstalling Updates")
-          : busy === "restart"
-            ? t("Restarting Windows")
-            : canRestart
-              ? t("Restart Required")
-              : canUninstall
-                ? t("Updates Detected")
-                : removals
-                  ? t("Process Complete")
-                  : hasScanned
-                    ? t("System Ready")
-                    : t("Hamm");
+      : busy === "runtimes"
+        ? t("Preparing Components")
+        : busy === "scan"
+          ? t("Scanning PC")
+          : busy === "remove"
+            ? t("Uninstalling Updates")
+            : busy === "restart"
+              ? t("Restarting Windows")
+              : canRestart
+                ? t("Restart Required")
+                : canUninstall
+                  ? t("Updates Detected")
+                  : removals
+                    ? t("Process Complete")
+                    : hasScanned
+                      ? t("System Ready")
+                      : t("Hamm");
 
   const displayVersion = busy === "updating" && updateVersion ? updateVersion : version;
 
@@ -364,28 +437,30 @@ export function App() {
   const description =
     busy === "updating"
       ? t("Downloading the latest version from GitHub. Hamm will restart automatically.")
-      : busy === "scan"
-        ? t("Inspecting your system hardware and Windows hotfixes before taking any action.")
-        : busy === "remove"
-          ? t("Removing detected updates cleanly in the background without automatic restart.")
-          : busy === "restart"
-            ? t("Windows is preparing to restart your computer.")
-            : canUninstall
-              ? t("Found {{kbs}} installed on this PC. Do you want to uninstall them now?", {
-                  kbs: installedKbs.join(", "),
-                })
-              : removals
-                ? removedKbs.length > 0
-                  ? t("Uninstalled {{kbs}} cleanly. Everything is ready.", {
-                      kbs: removedKbs.join(", "),
-                    })
-                  : t("No installed target updates needed removal.")
-                : hasScanned
-                  ? t("None of the target updates (KB5132061, KB5070311, KB5127648) are installed.")
-                  : t("We will check if any conflicting Windows updates are installed before making changes.");
+      : busy === "runtimes"
+        ? t("Installing missing Visual C++ and DirectX components automatically before continuing.")
+        : busy === "scan"
+          ? t("Inspecting your system hardware and Windows hotfixes before taking any action.")
+          : busy === "remove"
+            ? t("Removing detected updates cleanly in the background without automatic restart.")
+            : busy === "restart"
+              ? t("Windows is preparing to restart your computer.")
+              : canUninstall
+                ? t("Found {{kbs}} installed on this PC. Do you want to uninstall them now?", {
+                    kbs: installedKbs.join(", "),
+                  })
+                : removals
+                  ? removedKbs.length > 0
+                    ? t("Uninstalled {{kbs}} cleanly. Everything is ready.", {
+                        kbs: removedKbs.join(", "),
+                      })
+                    : t("No installed target updates needed removal.")
+                  : hasScanned
+                    ? t("None of the target updates (KB5132061, KB5070311, KB5127648) are installed.")
+                    : t("We will check if any conflicting Windows updates are installed before making changes.");
 
   const progress =
-    busy === "updating" || busy === "scan" || busy === "remove"
+    busy === "updating" || busy === "runtimes" || busy === "scan" || busy === "remove"
       ? { phase: busy, loaded: percent, total: 100 }
       : undefined;
 
@@ -394,8 +469,9 @@ export function App() {
       <CloudsBackground />
 
       <AppTitleBar
-        busy={busy === "updating" || busy === "remove" || busy === "restart"}
+        busy={busy === "updating" || busy === "runtimes" || busy === "remove" || busy === "restart"}
         visible={uiVisible}
+        onOpenChangelog={() => setShowWhatsNew(true)}
       />
 
       <img
@@ -409,7 +485,7 @@ export function App() {
         className={`hydra-main${uiVisible ? " hydra-main--visible" : ""}`}
         aria-labelledby="hamm-title"
         ref={(element) => {
-          if (element) element.inert = !!confirm;
+          if (element) element.inert = !!confirm || showTools || showWhatsNew;
         }}
       >
         <div className="hydra-content">
@@ -453,9 +529,11 @@ export function App() {
                 <span>
                   {busy === "updating"
                     ? `${formatMegabytes(updateProgress.downloadedBytes)} / ${formatMegabytes(updateProgress.totalBytes)}`
-                    : busy === "scan"
-                      ? scanStageText
-                      : `${installedKbs.length} KB · DISM`}
+                    : busy === "runtimes" && runtimeProgress
+                      ? `${runtimeProgress.label} (${runtimeProgress.current}/${runtimeProgress.total})`
+                      : busy === "scan"
+                        ? scanStageText
+                        : `${installedKbs.length} KB · DISM`}
                 </span>
               </div>
             </div>
@@ -479,19 +557,37 @@ export function App() {
                 </Button>
               )}
 
-              {(canUninstall || canRestart) && !panelError && (
+              <div className="hydra-secondary-row">
+                {(canUninstall || canRestart) && !panelError && (
+                  <button
+                    type="button"
+                    className="hydra-secondary-link"
+                    onClick={() => void scan()}
+                  >
+                    {t("Scan again")}
+                  </button>
+                )}
                 <button
                   type="button"
                   className="hydra-secondary-link"
-                  onClick={() => void scan()}
+                  onClick={() => setShowTools(true)}
                 >
-                  {t("Scan again")}
+                  {t("System Tools")}
                 </button>
-              )}
+              </div>
             </div>
           )}
         </div>
       </main>
+
+      <ToolsModal
+        visible={showTools}
+        onClose={() => setShowTools(false)}
+        runtimes={runtimes}
+        onRefreshRuntimes={refreshRuntimes}
+      />
+
+      <WhatsNewModal visible={showWhatsNew} onClose={closeWhatsNew} />
 
       {confirm === "remove" && (
         <ConfirmationModal

@@ -10,11 +10,75 @@ export const ipc = {
   selfUpdateCheck: "hamm:self-update-check",
   selfUpdateInstall: "hamm:self-update-install",
   selfUpdateProgress: "hamm:self-update-progress",
+  runtimesScan: "hamm:runtimes-scan",
+  runtimesInstall: "hamm:runtimes-install",
+  runtimesProgress: "hamm:runtimes-progress",
+  toolsStatus: "hamm:tools-status",
+  windowsUpdatesInstall: "hamm:windows-updates-install",
+  fiveMClean: "hamm:fivem-clean",
+  clockSync: "hamm:clock-sync",
+  openExternal: "hamm:open-external",
   minimize: "hamm:minimize",
   close: "hamm:close",
   progress: "hamm:inventory-progress",
   closeBlocked: "hamm:close-blocked",
 } as const;
+
+export type Architecture = "x86" | "x64";
+export type CppFamily = "2010" | "2012" | "2013" | "v14";
+export type ExternalDestination = "updates" | "drivers" | "clock";
+
+export interface RuntimeCheck {
+  family: CppFamily;
+  architecture: Architecture;
+  installed: boolean;
+}
+
+export interface RuntimesReport {
+  cpp: RuntimeCheck[];
+  directx: Architecture[];
+  missingCount: number;
+}
+
+export interface RuntimeProgress {
+  label: string;
+  current: number;
+  total: number;
+  percent: number;
+}
+
+export interface RuntimeInstallResult {
+  report: RuntimesReport;
+  installedCount: number;
+  failedCount: number;
+  restartRequired: boolean;
+}
+
+export interface ToolsStatus {
+  zone: string;
+  softwareUpdates: number | null;
+  driverUpdates: number | null;
+  fiveMCacheCount: number;
+  fiveMCacheMb: number;
+  fiveMRunning: boolean;
+}
+
+export interface WindowsUpdateInstallResult {
+  installedCount: number;
+  restartRequired: boolean;
+  needsSettingsFallback: boolean;
+}
+
+export interface FiveMCleanResult {
+  cleanedCount: number;
+  freedMb: number;
+  remainingCount: number;
+}
+
+export interface ClockSyncResult {
+  zone: string;
+  localTime: string;
+}
 
 export interface SelfUpdateInfo {
   available: boolean;
@@ -88,6 +152,14 @@ export interface HammApi {
   checkSelfUpdate(): Promise<Reply<SelfUpdateInfo>>;
   installSelfUpdate(): Promise<Reply<void>>;
   onSelfUpdateProgress(callback: (progress: SelfUpdateProgress) => void): () => void;
+  scanRuntimes(): Promise<Reply<RuntimesReport>>;
+  installMissingRuntimes(): Promise<Reply<RuntimeInstallResult>>;
+  onRuntimesProgress(callback: (progress: RuntimeProgress) => void): () => void;
+  getToolsStatus(): Promise<Reply<ToolsStatus>>;
+  installWindowsUpdates(): Promise<Reply<WindowsUpdateInstallResult>>;
+  cleanFiveMCache(emptyRecycleBin: boolean): Promise<Reply<FiveMCleanResult>>;
+  syncClock(): Promise<Reply<ClockSyncResult>>;
+  openExternal(destination: ExternalDestination): Promise<Reply<void>>;
   minimize(): Promise<Reply<void>>;
   close(): Promise<Reply<void>>;
   onProgress(callback: (stage: number) => void): () => void;

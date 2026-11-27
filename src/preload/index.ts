@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer } from "electron";
 import { ipc } from "../shared/hamm";
-import type { HammApi, SelfUpdateProgress } from "../shared/hamm";
+import type { HammApi, RuntimeProgress, SelfUpdateProgress } from "../shared/hamm";
 
 function subscribe(channel: string, listener: (...args: unknown[]) => void) {
   ipcRenderer.on(channel, listener);
@@ -23,6 +23,19 @@ const hamm: HammApi = {
         callback(progress as SelfUpdateProgress);
       }
     }),
+  scanRuntimes: () => ipcRenderer.invoke(ipc.runtimesScan),
+  installMissingRuntimes: () => ipcRenderer.invoke(ipc.runtimesInstall),
+  onRuntimesProgress: (callback) =>
+    subscribe(ipc.runtimesProgress, (_event, progress) => {
+      if (progress && typeof progress === "object") {
+        callback(progress as RuntimeProgress);
+      }
+    }),
+  getToolsStatus: () => ipcRenderer.invoke(ipc.toolsStatus),
+  installWindowsUpdates: () => ipcRenderer.invoke(ipc.windowsUpdatesInstall),
+  cleanFiveMCache: (emptyRecycleBin) => ipcRenderer.invoke(ipc.fiveMClean, emptyRecycleBin),
+  syncClock: () => ipcRenderer.invoke(ipc.clockSync),
+  openExternal: (destination) => ipcRenderer.invoke(ipc.openExternal, destination),
   minimize: () => ipcRenderer.invoke(ipc.minimize),
   close: () => ipcRenderer.invoke(ipc.close),
   onProgress: (callback) =>

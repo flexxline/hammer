@@ -12,9 +12,11 @@ const languages = [
 export function AppTitleBar({
   busy,
   visible = true,
+  onOpenChangelog,
 }: {
   busy: boolean;
   visible?: boolean;
+  onOpenChangelog?: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -156,6 +158,25 @@ export function AppTitleBar({
       </div>
 
       <div className="hydra-wincontrols">
+        {onOpenChangelog && (
+          <button
+            type="button"
+            className="hydra-wincontrols__btn"
+            aria-label={t("What's new in Hamm")}
+            title={t("What's new in Hamm")}
+            onClick={onOpenChangelog}
+          >
+            <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+              <path
+                d="M8 1.5 L9.4 6.2 L14.2 7.5 L9.4 8.8 L8 13.5 L6.6 8.8 L1.8 7.5 L6.6 6.2 Z"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.3"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
+        )}
         <button
           type="button"
           className="hydra-wincontrols__btn"

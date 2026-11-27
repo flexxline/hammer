@@ -1,0 +1,224 @@
+.hydra-gift-modal {
+  &__overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(0, 0, 0, 0.84);
+    backdrop-filter: blur(8px);
+    animation: gift-overlay-in 0.25s ease-out both;
+  }
+
+  &__stage {
+    position: relative;
+    width: min(500px, calc(100vw - 44px));
+    padding-top: 56px;
+    animation: gift-stage-rise 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  &__logo {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    z-index: 3;
+    width: 116px;
+    height: 116px;
+    transform: translateX(-50%);
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+    overflow: hidden;
+    border-radius: 24px;
+  }
+
+  &__aura {
+    position: absolute;
+    inset: 4px;
+    border-radius: 50%;
+    background: radial-gradient(
+      circle at center,
+      rgba(220, 62, 82, 0.48) 0%,
+      rgba(148, 28, 46, 0.16) 56%,
+      transparent 78%
+    );
+    filter: blur(12px);
+    animation: gift-aura-pulse 3.4s ease-in-out infinite alternate;
+  }
+
+  &__logo-img {
+    position: relative;
+    width: 88px;
+    height: 88px;
+    object-fit: contain;
+    filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.72));
+  }
+
+  &__logo-shine {
+    position: absolute;
+    top: -30%;
+    left: -80%;
+    width: 55%;
+    height: 170%;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(255, 224, 228, 0.32) 50%,
+      transparent 100%
+    );
+    transform: rotate(28deg);
+    animation: gift-logo-shine 4.2s ease-in-out infinite;
+  }
+
+  &__panel {
+    position: relative;
+    padding: 72px 26px 24px;
+    border-radius: 16px;
+    background: rgba(16, 9, 12, 0.94);
+    border: 1px solid rgba(255, 200, 210, 0.16);
+    box-shadow: 0 28px 64px rgba(0, 0, 0, 0.78);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+    overflow: hidden;
+
+    // Glowing Hydra top edge highlight tinted in soft crimson.
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto;
+      height: 1px;
+      background: linear-gradient(
+        90deg,
+        rgba(220, 74, 92, 0.12),
+        #f2808e 24%,
+        #ffd4da 50%,
+        #f2808e 76%,
+        rgba(220, 74, 92, 0.12)
+      );
+      box-shadow: 0 0 12px rgba(242, 118, 134, 0.7);
+    }
+  }
+
+  &__body {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    text-align: center;
+  }
+
+  &__eyebrow {
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: rgba(255, 206, 214, 0.1);
+    border: 1px solid rgba(255, 206, 214, 0.2);
+    font-size: 11.5px;
+    font-weight: 600;
+    color: rgba(255, 224, 230, 0.85);
+  }
+
+  &__title {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 700;
+    color: #ffffff;
+    letter-spacing: -0.02em;
+  }
+
+  &__list {
+    list-style: none;
+    margin: 8px 0 0;
+    padding: 0;
+    width: 100%;
+    max-height: 230px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    text-align: left;
+  }
+
+  &__item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 13.5px;
+    line-height: 1.42;
+    color: rgba(255, 240, 242, 0.9);
+  }
+
+  &__badge {
+    font-weight: 700;
+    font-size: 12.5px;
+    flex-shrink: 0;
+    margin-top: 1px;
+
+    &--add {
+      color: #4ade80;
+    }
+
+    &--fix {
+      color: #fbbf24;
+    }
+
+    &--del {
+      color: #fb7185;
+    }
+  }
+}
+
+@keyframes gift-overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes gift-stage-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes gift-aura-pulse {
+  from {
+    transform: scale(0.92);
+    opacity: 0.72;
+  }
+  to {
+    transform: scale(1.1);
+    opacity: 1;
+  }
+}
+
+@keyframes gift-logo-shine {
+  0%,
+  55% {
+    transform: translateX(0) rotate(28deg);
+    opacity: 0;
+  }
+  65% {
+    opacity: 1;
+  }
+  90%,
+  100% {
+    transform: translateX(300px) rotate(28deg);
+    opacity: 0;
+  }
+}
