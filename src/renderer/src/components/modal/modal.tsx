@@ -4,7 +4,9 @@ import { XIcon } from "@primer/octicons-react";
 
 import "./modal.scss";
 
+import { MODAL_CARD_OPTICS } from "../../services/glass-optics";
 import { Backdrop } from "../backdrop/backdrop";
+import { GlassLayer } from "../liquid-glass/glass-layer";
 import { useTranslation } from "react-i18next";
 import cn from "classnames";
 
@@ -173,6 +175,7 @@ export function Modal({
   return createPortal(
     <Backdrop isClosing={isClosing}>
       <div
+        data-glass-host=""
         className={cn(
           "modal",
           {
@@ -189,6 +192,15 @@ export function Modal({
         ref={modalContentRef}
         data-hamm-dialog
       >
+        <GlassLayer
+          material="clear"
+          tint={0.72}
+          blur={6}
+          live
+          swell={false}
+          pull={false}
+          optics={MODAL_CARD_OPTICS}
+        />
         <div
           className={cn("modal__header", {
             "modal__header--custom": headerContent,

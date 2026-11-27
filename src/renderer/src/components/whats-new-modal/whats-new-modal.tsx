@@ -3,7 +3,9 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { version } from "../../../../../package.json";
 import logo from "../../assets/ham.png";
+import { MODAL_CARD_OPTICS } from "../../services/glass-optics";
 import { Button } from "../button/button";
+import { GlassLayer } from "../liquid-glass/glass-layer";
 import { RELEASE_NOTES } from "./changelog";
 import "./whats-new-modal.scss";
 
@@ -45,7 +47,16 @@ export function WhatsNewModal({ visible, onClose }: Readonly<WhatsNewModalProps>
           <span className="hydra-gift-modal__logo-shine" />
         </div>
 
-        <section className="hydra-gift-modal__panel">
+        <section data-glass-host="" className="hydra-gift-modal__panel">
+          <GlassLayer
+            material="clear"
+            tint={0.7}
+            blur={6}
+            live
+            swell={false}
+            pull={false}
+            optics={MODAL_CARD_OPTICS}
+          />
           <div className="hydra-gift-modal__body">
             <span className="hydra-gift-modal__eyebrow">Ver. {version}</span>
             <h2 id="whats-new-title" className="hydra-gift-modal__title">

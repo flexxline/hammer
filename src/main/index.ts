@@ -55,20 +55,21 @@ let allowForceQuit = false;
 let handoffInstallComplete = !isHandoffArrival;
 let resolveRendererReady: (() => void) | null = null;
 
-function readPrefs(): { language?: string; lastVersion?: string } {
+function readPrefs(): { language?: string; lastVersion?: string; sound?: string } {
   try {
     if (!existsSync(prefsPath)) return {};
     const parsed = JSON.parse(readFileSync(prefsPath, "utf8")) as Record<string, unknown>;
     return {
       ...(typeof parsed.language === "string" ? { language: parsed.language } : {}),
       ...(typeof parsed.lastVersion === "string" ? { lastVersion: parsed.lastVersion } : {}),
+      ...(typeof parsed.sound === "string" ? { sound: parsed.sound } : {}),
     };
   } catch {
     return {};
   }
 }
 
-function writePref(key: "language" | "lastVersion", value: string): void {
+function writePref(key: "language" | "lastVersion" | "sound", value: string): void {
   const current = readPrefs();
   current[key] = value;
   try {
@@ -407,7 +408,7 @@ if (!hasInstanceLock) {
       ...readPrefs(),
     }));
     register(ipc.savePref, 2, async ([key, value]) => {
-      if ((key === "language" || key === "lastVersion") && typeof value === "string") {
+      if ((key === "language" || key === "lastVersion" || key === "sound") && typeof value === "string") {
         writePref(key, value);
       }
     });

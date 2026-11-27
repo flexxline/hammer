@@ -75,15 +75,20 @@
   &__panel {
     position: relative;
     padding: 72px 26px 24px;
-    border-radius: 16px;
-    background: rgba(16, 9, 12, 0.94);
-    border: 1px solid rgba(255, 200, 210, 0.16);
+    border-radius: 24px;
+    background: rgba(16, 9, 12, 0.86);
+    border: 1px solid rgba(255, 200, 210, 0.18);
     box-shadow: 0 28px 64px rgba(0, 0, 0, 0.78);
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 20px;
     overflow: hidden;
+
+    & > .button {
+      position: relative;
+      z-index: 1;
+    }
 
     // Glowing Hydra top edge highlight tinted in soft crimson.
     &::before {
@@ -104,6 +109,8 @@
   }
 
   &__body {
+    position: relative;
+    z-index: 1;
     width: 100%;
     display: flex;
     flex-direction: column;

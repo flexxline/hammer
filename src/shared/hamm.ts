@@ -149,6 +149,7 @@ export interface LaunchContext {
   handoff: boolean;
   language?: string;
   lastVersion?: string;
+  sound?: string;
 }
 
 export type Reply<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -160,7 +161,7 @@ export interface HammApi {
   remove(approval: string): Promise<Reply<RemovalResult>>;
   restart(): Promise<Reply<void>>;
   getLaunchContext(): Promise<Reply<LaunchContext>>;
-  savePref(key: "language" | "lastVersion", value: string): Promise<Reply<void>>;
+  savePref(key: "language" | "lastVersion" | "sound", value: string): Promise<Reply<void>>;
   notifyRendererReady(): Promise<Reply<void>>;
   checkSelfUpdate(): Promise<Reply<SelfUpdateInfo>>;
   installSelfUpdate(): Promise<Reply<void>>;

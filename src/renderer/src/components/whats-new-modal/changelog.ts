@@ -10,6 +10,19 @@ export interface ChangelogRelease {
 
 export const RELEASE_NOTES: readonly ChangelogRelease[] = [
   {
+    version: "1.5.6",
+    entries: [
+      {
+        kind: "+",
+        textKey: "Added iOS-style animated Liquid Glass physics across buttons, cards and modals",
+      },
+      {
+        kind: "+",
+        textKey: "Added subtle ambient crystal sounds on hover and click with mute toggle",
+      },
+    ],
+  },
+  {
     version: "1.5.5",
     entries: [
       {
