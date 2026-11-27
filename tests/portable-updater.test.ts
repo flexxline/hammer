@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { unlink } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import {
+  PortableUpdater,
+  buildPortableSwapScript,
   isAllowedDownloadUrl,
   isNewerVersion,
   validateManifest,
@@ -62,3 +68,66 @@ test("manifest validation requires valid version, HTTPS release URL, and 64-char
     null,
   );
 });
+
+test("buildPortableSwapScript includes retry loop, cleanup, and target relaunch", () => {
+  const script = buildPortableSwapScript(4242, "C:\\Temp\\Hamm-update.exe", "C:\\Apps\\Hamm.exe");
+  assert.match(script, /Wait-Process -Id 4242 -Timeout 15/);
+  assert.match(script, /for \(\$i = 0; \$i -lt 30; \$i\+\+\)/);
+  assert.match(script, /Copy-Item -LiteralPath \$src -Destination \$dst -Force/);
+  assert.match(script, /Remove-Item -LiteralPath \$src -Force/);
+  assert.match(script, /Start-Process -FilePath \$dst/);
+});
+
+test(
+  "PortableUpdater.install releases isUpdating before calling onQuit",
+  { skip: process.platform !== "win32" },
+  async () => {
+    const payload = Buffer.from("hamm-portable-binary-test");
+    const sha256 = createHash("sha256").update(payload).digest("hex");
+    let wasUpdatingInsideQuit: boolean | null = null;
+    let spawnedScript = "";
+
+    const updater = new PortableUpdater({
+      currentVersion: "1.5.2",
+      portableExe: join(tmpdir(), "Hamm-target-test.exe"),
+      isPackaged: true,
+      onProgress: () => undefined,
+      onQuit: () => {
+        wasUpdatingInsideQuit = updater.isUpdating;
+      },
+      launchSwapper: (script) => {
+        spawnedScript = script;
+      },
+      fetchImpl: async (input) => {
+        const url = String(input);
+        if (url.endsWith("latest-portable.json")) {
+          return new Response(
+            JSON.stringify({
+              version: "1.5.3",
+              url: "https://github.com/flexxline/hammer/releases/download/v1.5.3/Hamm-1.5.3-x64-portable.exe",
+              sha256,
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          );
+        }
+        return new Response(payload, {
+          status: 200,
+          headers: { "content-length": String(payload.byteLength) },
+        });
+      },
+    });
+
+    const check = await updater.check();
+    assert.deepEqual(check, { available: true, version: "1.5.3" });
+    await updater.install();
+
+    assert.equal(wasUpdatingInsideQuit, false);
+    assert.equal(updater.isUpdating, false);
+    assert.match(spawnedScript, /Hamm-update-1\.5\.3-/);
+
+    const stagedMatch = /\$src = '([^']+)'/.exec(spawnedScript);
+    if (stagedMatch?.[1]) {
+      await unlink(stagedMatch[1]).catch(() => undefined);
+    }
+  },
+);

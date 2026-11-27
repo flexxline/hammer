@@ -28,6 +28,7 @@ const rendererUrl =
     : pathToFileURL(mainPage).href;
 let mainWindow: BrowserWindow | null = null;
 let servicingTools = false;
+let allowForceQuit = false;
 
 const controller = new UpdateController(
   createWindowsUpdates((stage) => {
@@ -43,7 +44,10 @@ const updater = new PortableUpdater({
     mainWindow?.webContents.send(ipc.selfUpdateProgress, progress);
   },
   onQuit: () => {
+    allowForceQuit = true;
+    mainWindow?.destroy();
     app.quit();
+    setTimeout(() => app.exit(0), 250).unref();
   },
 });
 
@@ -149,6 +153,7 @@ function showMainWindow() {
   });
   window.webContents.on("will-redirect", (event) => event.preventDefault());
   window.on("close", (event) => {
+    if (allowForceQuit) return;
     if (!controller.isServicing && !updater.isUpdating && !servicingTools) return;
     event.preventDefault();
     window.webContents.send(ipc.closeBlocked);

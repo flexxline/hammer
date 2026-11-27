@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { version } from "../../../../../package.json";
 import logo from "../../assets/ham.png";
 import { Button } from "../button/button";
-import { RELEASE_CHANGELOG } from "./changelog";
+import { RELEASE_NOTES } from "./changelog";
 import "./whats-new-modal.scss";
 
 export interface WhatsNewModalProps {
@@ -53,18 +53,26 @@ export function WhatsNewModal({ visible, onClose }: Readonly<WhatsNewModalProps>
             </h2>
 
             <ul className="hydra-gift-modal__list">
-              {RELEASE_CHANGELOG.map((entry) => (
-                <li key={entry.textKey} className="hydra-gift-modal__item">
-                  <span
-                    className={`hydra-gift-modal__badge hydra-gift-modal__badge--${
-                      entry.kind === "+" ? "add" : entry.kind === "/" ? "fix" : "del"
-                    }`}
+              {RELEASE_NOTES.flatMap((release) => [
+                <li key={`ver-${release.version}`} className="hydra-gift-modal__group">
+                  <span>Ver. {release.version}</span>
+                </li>,
+                ...release.entries.map((entry) => (
+                  <li
+                    key={`${release.version}-${entry.textKey}`}
+                    className="hydra-gift-modal__item"
                   >
-                    [{entry.kind}]
-                  </span>
-                  <span>{t(entry.textKey)}</span>
-                </li>
-              ))}
+                    <span
+                      className={`hydra-gift-modal__badge hydra-gift-modal__badge--${
+                        entry.kind === "+" ? "add" : entry.kind === "/" ? "fix" : "del"
+                      }`}
+                    >
+                      [{entry.kind}]
+                    </span>
+                    <span>{t(entry.textKey)}</span>
+                  </li>
+                )),
+              ])}
             </ul>
           </div>
 

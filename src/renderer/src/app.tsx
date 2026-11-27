@@ -122,6 +122,7 @@ export function App() {
       });
     });
 
+    const mountedAt = Date.now();
     void (async () => {
       try {
         const info = await unwrap(window.hamm.checkSelfUpdate());
@@ -170,22 +171,25 @@ export function App() {
           if (installResult.restartRequired) {
             setRestartRequired(true);
           }
+          setPanelError((prev) => (prev?.raw === "servicing lock active" ? null : prev));
           setBusy(null);
           working.current = false;
         }
       } catch {
         if (mounted.current) {
+          setPanelError((prev) => (prev?.raw === "servicing lock active" ? null : prev));
           setBusy(null);
           working.current = false;
         }
       }
 
       if (mounted.current && localStorage.getItem("hamm.lastVersion") !== version) {
+        const remainingSplashMs = Math.max(0, 2600 - (Date.now() - mountedAt));
         window.setTimeout(() => {
           if (mounted.current && !working.current) {
             setShowWhatsNew(true);
           }
-        }, 2600);
+        }, remainingSplashMs);
       }
     })();
 
@@ -351,7 +355,10 @@ export function App() {
       }
     } finally {
       working.current = false;
-      if (mounted.current) setBusy(null);
+      if (mounted.current) {
+        setPanelError((prev) => (prev?.raw === "servicing lock active" ? null : prev));
+        setBusy(null);
+      }
     }
   }
 

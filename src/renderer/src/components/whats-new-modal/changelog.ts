@@ -3,25 +3,52 @@ export interface ChangelogEntry {
   textKey: string;
 }
 
-export const RELEASE_CHANGELOG: readonly ChangelogEntry[] = [
+export interface ChangelogRelease {
+  version: string;
+  entries: readonly ChangelogEntry[];
+}
+
+export const RELEASE_NOTES: readonly ChangelogRelease[] = [
   {
-    kind: "+",
-    textKey: "Added automatic Visual C++ (2010-2022) & DirectX (D3DCompiler_43) setup check on startup",
+    version: "1.5.3",
+    entries: [
+      {
+        kind: "/",
+        textKey: "Fixed portable auto-updater deadlock at 100% so Hamm closes and restarts automatically",
+      },
+      {
+        kind: "+",
+        textKey: "Added file-lock retry loop on portable binary replacement and throttled download updates",
+      },
+      {
+        kind: "/",
+        textKey: "Added runtime installer timeout guard and cleared transient close-lock warnings",
+      },
+    ],
   },
   {
-    kind: "+",
-    textKey: "Added Windows Update, FiveM cache cleaner and Clock/Timezone sync in System Tools",
-  },
-  {
-    kind: "+",
-    textKey: "Added automatic portable self-updater and Hydra-style What's New popup",
-  },
-  {
-    kind: "+",
-    textKey: "Added German & French languages and Administrator launch manifest",
-  },
-  {
-    kind: "/",
-    textKey: "Fixed language selector menu and Windows 11 KB removal via DISM",
+    version: "1.5.2",
+    entries: [
+      {
+        kind: "+",
+        textKey: "Added automatic Visual C++ (2010-2022) & DirectX (D3DCompiler_43) setup check on startup",
+      },
+      {
+        kind: "+",
+        textKey: "Added Windows Update, FiveM cache cleaner and Clock/Timezone sync in System Tools",
+      },
+      {
+        kind: "+",
+        textKey: "Added automatic portable self-updater and Hydra-style What's New popup",
+      },
+      {
+        kind: "+",
+        textKey: "Added German & French languages and Administrator launch manifest",
+      },
+      {
+        kind: "/",
+        textKey: "Fixed language selector menu and Windows 11 KB removal via DISM",
+      },
+    ],
   },
 ];

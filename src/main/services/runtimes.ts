@@ -155,7 +155,7 @@ export async function downloadTrustedMicrosoftInstaller(
     }
     const response = await fetch(current, {
       redirect: "manual",
-      signal: AbortSignal.timeout(60_000),
+      signal: AbortSignal.timeout(90_000),
       headers: { "User-Agent": "Hamm-Runtime-Installer" },
     });
     if (response.status >= 300 && response.status < 400) {
@@ -309,7 +309,9 @@ if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.GetNameInfo('SimpleName',
 }
 $proc = Start-Process -FilePath $file -WorkingDirectory (Split-Path -LiteralPath $file) -ArgumentList @(${argsLiteral}) -Wait -WindowStyle Hidden -PassThru
 @{ exitCode = [int]$proc.ExitCode } | ConvertTo-Json -Compress
-`);
+`,
+          120_000,
+        );
         const code = result.exitCode ?? 0;
         if (code === 3010 || code === 1641) {
           restartRequired = true;

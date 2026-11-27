@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
+import { once } from "node:events";
 import { createWriteStream } from "node:fs";
 import { unlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -80,9 +81,37 @@ export function validateManifest(value: unknown): PortableManifest | null {
   };
 }
 
+export function buildPortableSwapScript(
+  pid: number,
+  stagingPath: string,
+  targetExe: string,
+): string {
+  const psQuote = (p: string) => p.replaceAll("'", "''");
+  return [
+    `Wait-Process -Id ${pid} -Timeout 15 -ErrorAction SilentlyContinue`,
+    `$src = '${psQuote(stagingPath)}'`,
+    `$dst = '${psQuote(targetExe)}'`,
+    "$copied = $false",
+    "for ($i = 0; $i -lt 30; $i++) {",
+    "  try {",
+    "    Copy-Item -LiteralPath $src -Destination $dst -Force -ErrorAction Stop",
+    "    $copied = $true",
+    "    break",
+    "  } catch {",
+    "    Start-Sleep -Milliseconds 250",
+    "  }",
+    "}",
+    "Remove-Item -LiteralPath $src -Force -ErrorAction SilentlyContinue",
+    "if ($copied) {",
+    "  Start-Process -FilePath $dst -WorkingDirectory (Split-Path -LiteralPath $dst)",
+    "}",
+  ].join("\n");
+}
+
 async function fetchWithValidatedRedirects(
   url: string,
   timeoutMs: number,
+  fetchImpl: typeof fetch = fetch,
   maxRedirects = 5,
 ): Promise<Response> {
   let current = url;
@@ -90,7 +119,7 @@ async function fetchWithValidatedRedirects(
     if (!isAllowedDownloadUrl(current)) {
       throw new Error("Update source redirected to an unsupported host.");
     }
-    const response = await fetch(current, {
+    const response = await fetchImpl(current, {
       redirect: "manual",
       signal: AbortSignal.timeout(timeoutMs),
       headers: { "User-Agent": "Hamm-Portable-Updater" },
@@ -114,6 +143,8 @@ export class PortableUpdater {
   private readonly isPackaged: boolean;
   private readonly onProgress: (progress: SelfUpdateProgress) => void;
   private readonly onQuit: () => void;
+  private readonly fetchImpl: typeof fetch;
+  private readonly launchSwapper: (script: string) => void;
 
   constructor(options: {
     currentVersion: string;
@@ -121,12 +152,43 @@ export class PortableUpdater {
     isPackaged: boolean;
     onProgress: (progress: SelfUpdateProgress) => void;
     onQuit: () => void;
+    fetchImpl?: typeof fetch;
+    launchSwapper?: (script: string) => void;
   }) {
     this.currentVersion = options.currentVersion;
     this.portableExe = options.portableExe;
     this.isPackaged = options.isPackaged;
     this.onProgress = options.onProgress;
     this.onQuit = options.onQuit;
+    this.fetchImpl = options.fetchImpl ?? fetch;
+    this.launchSwapper =
+      options.launchSwapper ??
+      ((script) => {
+        const system32 = win32.join(
+          process.env.SystemRoot || "C:\\Windows",
+          "System32",
+        );
+        const powershell = win32.join(
+          system32,
+          "WindowsPowerShell",
+          "v1.0",
+          "powershell.exe",
+        );
+        const child = spawn(
+          powershell,
+          [
+            "-NoLogo",
+            "-NoProfile",
+            "-NonInteractive",
+            "-WindowStyle",
+            "Hidden",
+            "-EncodedCommand",
+            Buffer.from(script, "utf16le").toString("base64"),
+          ],
+          { cwd: system32, detached: true, stdio: "ignore", windowsHide: true },
+        );
+        child.unref();
+      });
   }
 
   get isUpdating(): boolean {
@@ -138,7 +200,11 @@ export class PortableUpdater {
       return { available: false };
     }
     try {
-      const response = await fetchWithValidatedRedirects(MANIFEST_URL, 5_000);
+      const response = await fetchWithValidatedRedirects(
+        MANIFEST_URL,
+        5_000,
+        this.fetchImpl,
+      );
       if (!response.ok) return { available: false };
       const manifest = validateManifest(await response.json());
       if (!manifest || !isNewerVersion(manifest.version, this.currentVersion)) {
@@ -166,7 +232,11 @@ export class PortableUpdater {
 
     this.installing = true;
     try {
-      const response = await fetchWithValidatedRedirects(manifest.url, 180_000);
+      const response = await fetchWithValidatedRedirects(
+        manifest.url,
+        180_000,
+        this.fetchImpl,
+      );
       if (!response.ok || !response.body) {
         throw new Error(`Update download failed (HTTP ${response.status}).`);
       }
@@ -177,7 +247,13 @@ export class PortableUpdater {
       );
       const hash = createHash("sha256");
       const file = createWriteStream(stagingPath);
+      let streamFailure: Error | null = null;
+      file.on("error", (err) => {
+        streamFailure = err instanceof Error ? err : new Error(String(err));
+      });
       let downloadedBytes = 0;
+      let lastPercent = -1;
+      let lastEmitMs = 0;
 
       try {
         const reader = response.body.getReader();
@@ -185,19 +261,35 @@ export class PortableUpdater {
           const { done, value } = await reader.read();
           if (done) break;
           if (!value) continue;
+          if (streamFailure) throw streamFailure;
           hash.update(value);
           downloadedBytes += value.byteLength;
-          await new Promise<void>((resolve, reject) => {
-            file.write(value, (err) => (err ? reject(err) : resolve()));
-          });
+          if (!file.write(value)) {
+            await once(file, "drain");
+          }
           const percent =
             totalBytes > 0
               ? Math.min(100, Math.round((downloadedBytes / totalBytes) * 100))
               : 0;
-          this.onProgress({ percent, downloadedBytes, totalBytes });
+          const now = Date.now();
+          if (percent !== lastPercent || now - lastEmitMs >= 120) {
+            lastPercent = percent;
+            lastEmitMs = now;
+            this.onProgress({ percent, downloadedBytes, totalBytes });
+          }
         }
+        if (streamFailure) throw streamFailure;
         await new Promise<void>((resolve, reject) => {
-          file.end((err?: Error | null) => (err ? reject(err) : resolve()));
+          file.once("error", reject);
+          file.end(() => resolve());
+        });
+        this.onProgress({
+          percent:
+            totalBytes > 0
+              ? Math.min(100, Math.round((downloadedBytes / totalBytes) * 100))
+              : 100,
+          downloadedBytes,
+          totalBytes,
         });
       } catch (error) {
         file.destroy();
@@ -211,42 +303,11 @@ export class PortableUpdater {
         throw new Error("Update integrity verification failed (SHA-256 mismatch).");
       }
 
-      const psQuote = (p: string) => p.replaceAll("'", "''");
-      const script = [
-        `Wait-Process -Id ${process.pid} -ErrorAction SilentlyContinue`,
-        "Start-Sleep -Milliseconds 350",
-        `$src = '${psQuote(stagingPath)}'`,
-        `$dst = '${psQuote(targetExe)}'`,
-        "Copy-Item -LiteralPath $src -Destination $dst -Force",
-        "Remove-Item -LiteralPath $src -Force -ErrorAction SilentlyContinue",
-        "Start-Process -FilePath $dst",
-      ].join("\n");
-
-      const system32 = win32.join(
-        process.env.SystemRoot || "C:\\Windows",
-        "System32",
-      );
-      const powershell = win32.join(
-        system32,
-        "WindowsPowerShell",
-        "v1.0",
-        "powershell.exe",
-      );
-      const child = spawn(
-        powershell,
-        [
-          "-NoLogo",
-          "-NoProfile",
-          "-NonInteractive",
-          "-WindowStyle",
-          "Hidden",
-          "-EncodedCommand",
-          Buffer.from(script, "utf16le").toString("base64"),
-        ],
-        { cwd: system32, detached: true, stdio: "ignore", windowsHide: true },
-      );
-      child.unref();
+      const script = buildPortableSwapScript(process.pid, stagingPath, targetExe);
+      this.launchSwapper(script);
       this.pending = null;
+      // Clear installing lock before onQuit so close guards never block self-restart.
+      this.installing = false;
       this.onQuit();
     } finally {
       this.installing = false;
