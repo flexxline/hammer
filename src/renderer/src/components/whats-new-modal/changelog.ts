@@ -10,6 +10,19 @@ export interface ChangelogRelease {
 
 export const RELEASE_NOTES: readonly ChangelogRelease[] = [
   {
+    version: "1.5.8",
+    entries: [
+      {
+        kind: "+",
+        textKey: "Added cursor-reactive crimson aurora and drifting particles synced to progress",
+      },
+      {
+        kind: "+",
+        textKey: "Added triple-click Overdrive visual pulse on the Hamm logo",
+      },
+    ],
+  },
+  {
     version: "1.5.7",
     entries: [
       {

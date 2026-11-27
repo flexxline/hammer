@@ -30,7 +30,24 @@
   }
 
   &--top {
+    pointer-events: auto;
+    -webkit-app-region: no-drag;
+    cursor: pointer;
     transform: translate3d(-50%, calc(-50% - 226px), 0) scale(0.42);
+  }
+
+  &--overdrive {
+    filter: blur(0px) drop-shadow(0 0 42px rgba(255, 92, 118, 0.96)) brightness(1.14);
+    animation: hydra-overdrive-pulse 0.52s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes hydra-overdrive-pulse {
+  from {
+    transform: translate3d(-50%, calc(-50% - 226px), 0) scale(0.42);
+  }
+  to {
+    transform: translate3d(-50%, calc(-50% - 226px), 0) scale(0.47);
   }
 }
 

@@ -76,6 +76,8 @@
   "Clock synchronized ({{time}} · {{zone}}).": "Uhrzeit synchronisiert ({{time}} · {{zone}}).",
   "Windows could not synchronize the clock. Check your time settings.": "Windows konnte die Uhrzeit nicht synchronisieren.",
   "What's new in Hamm": "Neuigkeiten in Hamm",
+  "Added cursor-reactive crimson aurora and drifting particles synced to progress": "Mausreaktive rote Aurora und schwebende Partikel synchron zum Fortschritt hinzugefügt",
+  "Added triple-click Overdrive visual pulse on the Hamm logo": "Visueller Overdrive-Effekt per Dreifachklick auf das Hamm-Logo hinzugefügt",
   "All": "Alle",
   "Versions": "Versionen",
   "Added animated elastic Liquid Glass dropdown for language selection": "Animiertes elastisches Liquid-Glass-Sprachmenü hinzugefügt",

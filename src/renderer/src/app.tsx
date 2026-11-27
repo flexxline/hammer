@@ -87,8 +87,32 @@ export function App({ handoff = false }: { handoff?: boolean }) {
   const [restartRequired, setRestartRequired] = useState(false);
   const [confirm, setConfirm] = useState<ConfirmAction | null>(null);
   const [panelError, setPanelError] = useState<PanelError | null>(null);
+  const [overdrive, setOverdrive] = useState(false);
+  const logoTap = useRef<{ count: number; lastAt: number }>({ count: 0, lastAt: 0 });
+  const overdriveTimer = useRef<number | undefined>(undefined);
   const working = useRef(false);
   const mounted = useRef(true);
+
+  const handleLogoTap = useCallback(() => {
+    if (!logoTop || !uiVisible) return;
+    const now = performance.now();
+    const withinWindow = now - logoTap.current.lastAt < 650;
+    const nextCount = withinWindow ? logoTap.current.count + 1 : 1;
+    logoTap.current = { count: nextCount, lastAt: now };
+    if (nextCount >= 3) {
+      logoTap.current.count = 0;
+      setOverdrive(true);
+      if (overdriveTimer.current !== undefined) {
+        window.clearTimeout(overdriveTimer.current);
+      }
+      overdriveTimer.current = window.setTimeout(() => {
+        overdriveTimer.current = undefined;
+        if (mounted.current) setOverdrive(false);
+      }, 4200);
+    }
+  }, [logoTop, uiVisible]);
+
+  useEffect(() => () => window.clearTimeout(overdriveTimer.current), []);
 
   const refreshRuntimes = useCallback(async () => {
     try {
@@ -514,7 +538,7 @@ export function App({ handoff = false }: { handoff?: boolean }) {
         busy === "fusing" ? " hydra-root--fusing-out" : ""
       }`}
     >
-      <CloudsBackground />
+      <CloudsBackground active={isWorking} overdrive={overdrive} />
 
       <AppTitleBar
         busy={
@@ -529,10 +553,13 @@ export function App({ handoff = false }: { handoff?: boolean }) {
       />
 
       <img
-        className={`hydra-splash-logo${logoShown ? " hydra-splash-logo--shown" : ""}${logoTop ? " hydra-splash-logo--top" : ""}`}
+        className={`hydra-splash-logo${logoShown ? " hydra-splash-logo--shown" : ""}${
+          logoTop ? " hydra-splash-logo--top" : ""
+        }${overdrive ? " hydra-splash-logo--overdrive" : ""}`}
         src={logo}
         alt=""
         aria-hidden="true"
+        onClick={handleLogoTap}
       />
 
       <main
